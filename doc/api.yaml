@@ -2,8 +2,8 @@ openapi: 3.0.0
 servers:
   - url: "http://localhost:3000"
 info:
-  title: Fantastic Coffee (decaffeinated)
-  description: Fantastic Coffee (decaffeinated), the skeleton project for Web and Software architecture course
+  title: WASAText
+  description: WASAText, an application to chat with other users by using single and group chats on your PC
   version: 1.0.0
 paths:
   /status:
@@ -110,7 +110,6 @@ paths:
           description: Student picture not found
         "500": { $ref: "#/components/responses/InternalServerError" }
 
-
   /autofeeder/{cat}:
     parameters:
       - $ref: "#/components/parameters/XAppBuild"
@@ -162,12 +161,12 @@ paths:
               properties:
                 userid:
                   type: string
-                  pattern: '^[a-zA-Z0-9]+$'
+                  pattern: "^[a-zA-Z0-9]+$"
                   minLength: 3
                   maxLength: 255
                 password:
                   type: string
-                  pattern: '^.*?$'
+                  pattern: "^.*?$"
                   minLength: 8
                   maxLength: 255
       responses:
@@ -185,7 +184,6 @@ paths:
               description: Error message
               schema: { type: string }
         "500": { $ref: "#/components/responses/InternalServerError" }
-
 
 components:
   schemas:
@@ -243,7 +241,7 @@ components:
     XAppLanguage:
       schema:
         type: string
-        pattern: '^[a-z]{2}([-_][A-Z]{2})?$'
+        pattern: "^[a-z]{2}([-_][A-Z]{2})?$"
         minLength: 2
         maxLength: 5
       name: X-App-Language
@@ -263,7 +261,7 @@ components:
     cat:
       schema:
         type: string
-        pattern: '^[a-zA-Z]+$'
+        pattern: "^[a-zA-Z]+$"
         minLength: 3
         maxLength: 10
       name: cat
