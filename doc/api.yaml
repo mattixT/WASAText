@@ -2,7 +2,7 @@ openapi: 3.0.3
 
 info:
   title: WASAText
-  description: WASAText, an application to chat with other users by using single and group chats on your PC
+  description: WASAText, un'applicazione per messaggiare con altri utenti usando chat singole o di gruppo tramite il tuo PC.
   version: 1.0.0
 
 servers:
@@ -21,12 +21,12 @@ paths:
   /session:
     post:
       tags: [login]
-      summary: Semplified login
+      summary: Login semplificato.
       description: |
-        If the users does not exist, it will be created, and an identifier is returned. If the user exists, the user identifier is returned.
+        Se l'utente non esiste, viene creato, e viene restituito un identificatore. Se l'utente esiste, viene ritornato l'identificatore.
       operationId: doLogin
       requestBody:
-        description: User details
+        description: Dettagli dell'utente.
         required: true
         content:
           application/json:
@@ -42,7 +42,7 @@ paths:
                   example: Maria
       responses:
         "201":
-          description: User log-in action successful
+          description: Login eseguito con successo.
           content:
             application/json:
               schema:
@@ -50,11 +50,11 @@ paths:
                 properties:
                   identifier:
                     type: string
-                    example: "abcdef012345"
+                    example: "abcd1234"
   /me/name:
     put:
       tags: [me]
-      summary: Update my username (if available)
+      summary: Aggiorna il mio username (se disponibile).
       operationId: setMyUserName
       security: [{ bearerAuth: [] }]
       requestBody:
@@ -67,24 +67,25 @@ paths:
               properties:
                 name:
                   type: string
+                  example: Maria_99
                   minLength: 3
                   maxLength: 16
       responses:
         "200":
-          description: Username has been updated
+          description: Username aggiornato con successo.
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/User"
         "409":
-          description: Username is already in use
+          description: Username già in uso.
         "401":
-          description: Unauthorized
+          description: Unauthorized.
 
   /me/photo:
     put:
       tags: [me, media]
-      summary: Imposta/aggiorna la mia foto profilo
+      summary: Imposta/Aggiorna la mia foto profilo.
       operationId: setMyPhoto
       security: [{ bearerAuth: [] }]
       requestBody:
@@ -100,24 +101,25 @@ paths:
                   format: binary
       responses:
         "204":
-          description: Foto aggiornata
+          description: Foto impostata/aggiornata.
         "401":
-          description: Unauthorized
+          description: Unauthorized.
   /users:
     get:
       tags: [users]
-      summary: Cerca utenti per username
-      description: Ricerca case-insensitive su substring/prefisso.
+      summary: Ricerca utenti in base ad un username.
+      description: Ricerca di un utente in base ad un prefisso o sottostringa specificati.
       operationId: searchUsers
       security: [{ bearerAuth: [] }]
       parameters:
         - in: query
-          name: q
+          name: Criterio di ricerca
+          example: maria_099
           required: true
           schema: { type: string, minLength: 1 }
       responses:
         "200":
-          description: Risultati della ricerca
+          description: Risultati della ricerca.
           content:
             application/json:
               schema:
@@ -125,13 +127,13 @@ paths:
                 items:
                   $ref: "#/components/schemas/User"
         "401":
-          description: Unauthorized
+          description: Unauthorized.
 
   /conversations:
     get:
       tags: [conversations]
-      summary: Lista conversazioni (reverse-chron)
-      description: Restituisce le mie conversazioni ordinate per lastMessageAt decrescente.
+      summary: Lista delle conversazioni.
+      description: Restituisce le mie conversazioni ordinate per in ordine cronologico inverso.
       operationId: getMyConversations
       security: [{ bearerAuth: [] }]
       parameters:
@@ -143,7 +145,7 @@ paths:
           schema: { type: integer, minimum: 0, default: 0 }
       responses:
         "200":
-          description: Elenco di conversazioni
+          description: Elenco di conversazioni.
           content:
             application/json:
               schema:
@@ -151,15 +153,15 @@ paths:
                 items:
                   $ref: "#/components/schemas/ConversationSummary"
         "401":
-          description: Unauthorized
+          description: Unauthorized.
 
   /conversations/{conversationId}:
     get:
       tags: [conversations]
-      summary: Recupera i messaggi di una conversazione (reverse-chron)
+      summary: Recupera i messaggi di una conversazione.
       description: |
-        Restituisce i messaggi ordinati dal più recente al più vecchio.
-        La lettura da parte del chiamante può aggiornare lo stato (✓✓) dei messaggi destinati a lui.
+        Restituisce i messaggi ordinati dal più recente al meno recente.
+        La lettura da parte del chiamante può aggiornare lo stato dei messaggi destinati a lui.
       operationId: getConversation
       security: [{ bearerAuth: [] }]
       parameters:
@@ -170,10 +172,10 @@ paths:
         - in: query
           name: before
           schema: { type: string, format: date-time }
-          description: carica messaggi prima del timestamp indicato
+          description: Carica messaggi prima del timestamp indicato.
       responses:
         "200":
-          description: Messaggi della conversazione
+          description: Messaggi della conversazione.
           content:
             application/json:
               schema:
@@ -183,14 +185,14 @@ paths:
                     type: array
                     items: { $ref: "#/components/schemas/Message" }
         "404":
-          description: Conversazione non trovata o accesso negato
+          description: Conversazione non trovata o accesso negato.
         "401":
-          description: Unauthorized
+          description: Unauthorized.
 
   /conversations/{conversationId}/messages:
     post:
       tags: [messages]
-      summary: Invia un nuovo messaggio (testo o media), opzionalmente in reply
+      summary: Invia un nuovo messaggio (testo o media), opzionalmente in risposta.
       operationId: sendMessage
       security: [{ bearerAuth: [] }]
       parameters:
@@ -206,20 +208,20 @@ paths:
               $ref: "#/components/schemas/SendMediaMessageRequest"
       responses:
         "201":
-          description: Messaggio inviato
+          description: Messaggio inviato.
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/Message"
         "404":
-          description: Conversazione non trovata o accesso negato
+          description: Conversazione non trovata o accesso negato.
         "401":
-          description: Unauthorized
+          description: Unauthorized.
 
   /messages/{messageId}/forward:
     post:
       tags: [messages]
-      summary: Inoltra un messaggio a un’altra conversazione
+      summary: Inoltra un messaggio a un’altra conversazione.
       operationId: forwardMessage
       security: [{ bearerAuth: [] }]
       parameters:
@@ -236,20 +238,20 @@ paths:
                   type: string
       responses:
         "201":
-          description: Messaggio inoltrato
+          description: Messaggio inoltrato.
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/Message"
+                $ref: "#/components/schemas/ForwardedMessage"
         "404":
-          description: Messaggio o conversazione non trovati / accesso negato
+          description: Messaggio o conversazione non trovati / accesso negato.
         "401":
-          description: Unauthorized
+          description: Unauthorized.
 
   /messages/{messageId}/reactions:
     post:
       tags: [messages]
-      summary: Aggiunge una reazione (comment) a un messaggio
+      summary: Aggiunge una reazione a un messaggio (comment).
       operationId: commentMessage
       security: [{ bearerAuth: [] }]
       parameters:
@@ -264,23 +266,23 @@ paths:
               properties:
                 emoji:
                   type: string
-                  example: "👍"
+                  example: "❤️"
       responses:
         "201":
-          description: Reazione aggiunta
+          description: Reazione aggiunta.
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/Reaction"
         "404":
-          description: Messaggio non trovato o accesso negato
+          description: Messaggio non trovato o accesso negato.
         "401":
-          description: Unauthorized
+          description: Unauthorized.
 
   /messages/{messageId}/reactions/{reactionId}:
     delete:
       tags: [messages]
-      summary: Rimuove una mia reazione (uncomment)
+      summary: Rimuove una reazione a un messaggio (uncomment).
       operationId: uncommentMessage
       security: [{ bearerAuth: [] }]
       parameters:
@@ -291,32 +293,32 @@ paths:
           schema: { type: string }
       responses:
         "204":
-          description: Reazione rimossa
+          description: Reazione rimossa.
         "404":
-          description: Reazione non trovata o non di proprietà dell'utente
+          description: Reazione non trovata o non di proprietà dell'utente.
         "401":
-          description: Unauthorized
+          description: Unauthorized.
 
   /messages/{messageId}:
     delete:
       tags: [messages]
-      summary: Cancella un mio messaggio
+      summary: Cancella un mio messaggio.
       operationId: deleteMessage
       security: [{ bearerAuth: [] }]
       parameters:
         - $ref: "#/components/parameters/messageId"
       responses:
         "204":
-          description: Messaggio cancellato
+          description: Messaggio cancellato.
         "404":
-          description: Messaggio non trovato o non di proprietà dell'utente
+          description: Messaggio non trovato o non di proprietà dell'utente.
         "401":
-          description: Unauthorized
+          description: Unauthorized.
 
   /conversations/{conversationId}/members:
     post:
       tags: [groups]
-      summary: Aggiunge uno o più utenti a un gruppo
+      summary: Aggiunge uno o più utenti a un gruppo.
       description: Consentito ai membri esistenti del gruppo.
       operationId: addToGroup
       security: [{ bearerAuth: [] }]
@@ -332,35 +334,35 @@ paths:
               properties:
                 usernames:
                   type: array
-                  items: { type: string }
+                  items: { type: string, example: "Luca" }
       responses:
         "204":
-          description: Membri aggiunti
+          description: Membri aggiunti.
         "404":
-          description: Gruppo non trovato o accesso negato
+          description: Gruppo non trovato o accesso negato.
         "401":
-          description: Unauthorized
+          description: Unauthorized.
 
   /conversations/{conversationId}/members/me:
     delete:
       tags: [groups]
-      summary: Lascio il gruppo
+      summary: Abbandonare un gruppo.
       operationId: leaveGroup
       security: [{ bearerAuth: [] }]
       parameters:
         - $ref: "#/components/parameters/conversationId"
       responses:
         "204":
-          description: Uscita dal gruppo completata
+          description: Gruppo abbandonato.
         "404":
-          description: Gruppo non trovato o accesso negato
+          description: Gruppo non trovato o accesso negato.
         "401":
-          description: Unauthorized
+          description: Unauthorized.
 
   /conversations/{conversationId}/name:
     put:
       tags: [groups]
-      summary: Aggiorna il nome del gruppo
+      summary: Impostare/Aggiornare il nome del gruppo.
       operationId: setGroupName
       security: [{ bearerAuth: [] }]
       parameters:
@@ -375,20 +377,21 @@ paths:
               properties:
                 name:
                   type: string
+                  example: NuovoNomeGruppo
                   minLength: 1
                   maxLength: 64
       responses:
         "204":
-          description: Nome aggiornato
+          description: Nome del gruppo impostato/aggiornato.
         "404":
-          description: Gruppo non trovato o accesso negato
+          description: Gruppo non trovato o accesso negato.
         "401":
-          description: Unauthorized
+          description: Unauthorized.
 
   /conversations/{conversationId}/photo:
     put:
       tags: [groups, media]
-      summary: Imposta la foto del gruppo
+      summary: Imposta/Aggiorna la foto del gruppo.
       operationId: setGroupPhoto
       security: [{ bearerAuth: [] }]
       parameters:
@@ -415,34 +418,28 @@ paths:
   /conversations/{conversationId}/group:
     get:
       tags: [groups]
-      summary: Get group details
+      summary: Ottenere i dettagli del gruppo.
       operationId: getGroup
       security: [{ bearerAuth: [] }]
       parameters:
         - $ref: "#/components/parameters/conversationId"
       responses:
         "200":
-          description: Group details
+          description: Dettagli del gruppo.
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/Group"
         "404":
-          description: Group not found
+          description: Gruppo non trovato.
 
 components:
-  #######################################################################
-  # SECURITY
-  #######################################################################
   securitySchemes:
     bearerAuth:
       type: http
       scheme: bearer
       bearerFormat: user-identifier
 
-  #######################################################################
-  # PARAMETRI RIUTILIZZABILI
-  #######################################################################
   parameters:
     conversationId:
       in: path
@@ -455,9 +452,6 @@ components:
       required: true
       schema: { type: string }
 
-  #######################################################################
-  # SCHEMI (MODELLI DATI)
-  #######################################################################
   schemas:
     User:
       type: object
@@ -465,7 +459,7 @@ components:
       properties:
         id:
           type: string
-          example: "u_123abc"
+          example: "u_123"
         name:
           type: string
           example: "Maria"
@@ -480,7 +474,7 @@ components:
       properties:
         id:
           type: string
-          example: "g_91a3b2"
+          example: "g_91"
         name:
           type: string
           example: "Amici"
@@ -507,20 +501,20 @@ components:
       properties:
         id:
           type: string
-          example: "c_7b1a2f"
+          example: "c_7b1"
         kind:
           type: string
           enum: [direct, group]
-          example: direct
+          example: direct/group
         title:
           type: string
           description: Username (direct) o nome del gruppo
-          example: "Luca"
+          example: "Luca/Amici"
         photoUrl:
           type: string
           format: uri
           nullable: true
-          example: "https://cdn.example.com/u/luca.jpg"
+          example: "https://cdn.example.com/u/luca_amici.jpg"
         lastMessageAt:
           type: string
           format: date-time
@@ -538,9 +532,9 @@ components:
       type: object
       required: [id, conversationId, senderId, senderName, sentAt, kind, status]
       properties:
-        id: { type: string, example: "m_9f81" }
-        conversationId: { type: string, example: "c_7b1a2f" }
-        senderId: { type: string, example: "u_123abc" }
+        id: { type: string, example: "m_99" }
+        conversationId: { type: string, example: "c_7b1" }
+        senderId: { type: string, example: "u_123" }
         senderName: { type: string, example: "Maria" }
         sentAt:
           { type: string, format: date-time, example: "2025-11-06T16:43:00Z" }
@@ -560,28 +554,61 @@ components:
         replyToMessageId:
           type: string
           nullable: true
-          example: "m_9f80"
+          example: "m_9f8"
         forwardedFromMessageId:
           type: string
           nullable: true
-          example: "m_src42"
+          example: "m_3e4"
         status:
           type: string
-          description: "spunte: delivered=✓, read=✓✓"
+          description: "spunte: consegnato=✓, visualizzato=✓✓"
           enum: [delivered, read]
           example: delivered
         reactions:
           type: array
           items: { $ref: "#/components/schemas/Reaction" }
 
+    ForwardedMessage:
+      type: object
+      required: [id, conversationId, senderId, senderName, sentAt, kind, status]
+      properties:
+        id: { type: string, example: "m_99" }
+        conversationId: { type: string, example: "c_7b1" }
+        senderId: { type: string, example: "u_123" }
+        senderName: { type: string, example: "Maria" }
+        sentAt:
+          { type: string, format: date-time, example: "2025-11-06T16:43:00Z" }
+        kind:
+          type: string
+          enum: [text, photo, gif]
+          example: text
+        text:
+          type: string
+          nullable: true
+          example: "Ok, perfetto."
+        mediaUrl:
+          type: string
+          format: uri
+          nullable: true
+          example: "https://cdn.example.com/media/abc.jpg"
+        forwardedFromMessageId:
+          type: string
+          nullable: true
+          example: "m_3e4"
+        status:
+          type: string
+          description: "spunte: consegnato=✓, visualizzato=✓✓"
+          enum: [delivered, read]
+          example: delivered
+
     Reaction:
       type: object
       required: [id, messageId, userId, userName, emoji, createdAt]
       properties:
         id: { type: string, example: "r_77" }
-        messageId: { type: string, example: "m_9f81" }
-        userId: { type: string, example: "u_123abc" }
-        userName: { type: string, example: "Maria" }
+        messageId: { type: string, example: "m_9f" }
+        userId: { type: string, example: "u_123" }
+        userName: { type: string, example: "Luca" }
         emoji: { type: string, example: "❤️" }
         createdAt:
           { type: string, format: date-time, example: "2025-11-06T16:44:00Z" }
