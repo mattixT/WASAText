@@ -107,16 +107,17 @@ paths:
   /users:
     get:
       tags: [users]
-      summary: Ricerca utenti in base ad un username.
-      description: Ricerca di un utente in base ad un prefisso o sottostringa specificati.
+      summary: Ricerca utenti per username.
+      description: Ricerca di un utente in base ad un prefisso o sottostringa specificati (non case-sensitive).
       operationId: searchUsers
       security: [{ bearerAuth: [] }]
       parameters:
         - in: query
-          name: Criterio di ricerca
-          example: maria_099
+          name: q
+          description: Prefisso o sottostringa dell'username da cercare.
           required: true
           schema: { type: string, minLength: 1 }
+          example: maria_099
       responses:
         "200":
           description: Risultati della ricerca.
@@ -133,7 +134,7 @@ paths:
     get:
       tags: [conversations]
       summary: Lista delle conversazioni.
-      description: Restituisce le mie conversazioni ordinate per in ordine cronologico inverso.
+      description: Restituisce le mie conversazioni ordinate per in ordine cronologico inverso in base al campo 'lastMessageAt'.
       operationId: getMyConversations
       security: [{ bearerAuth: [] }]
       parameters:
@@ -222,6 +223,7 @@ paths:
     post:
       tags: [messages]
       summary: Inoltra un messaggio a un’altra conversazione.
+      description: Crea un nuovo messaggio nella conversazione di destinazione. Il nuovo messaggio ha un id di inoltro e nessuna reazione associata.
       operationId: forwardMessage
       security: [{ bearerAuth: [] }]
       parameters:
@@ -242,7 +244,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/ForwardedMessage"
+                $ref: "#/components/schemas/Message"
         "404":
           description: Messaggio o conversazione non trovati / accesso negato.
         "401":
@@ -432,6 +434,8 @@ paths:
                 $ref: "#/components/schemas/Group"
         "404":
           description: Gruppo non trovato.
+        "401":
+          description: Unauthorized
 
 components:
   securitySchemes:
@@ -505,11 +509,11 @@ components:
         kind:
           type: string
           enum: [direct, group]
-          example: direct/group
+          example: "direct"
         title:
           type: string
           description: Username (direct) o nome del gruppo
-          example: "Luca/Amici"
+          example: "Luca"
         photoUrl:
           type: string
           format: uri
@@ -537,7 +541,9 @@ components:
         senderId: { type: string, example: "u_123" }
         senderName: { type: string, example: "Maria" }
         sentAt:
-          { type: string, format: date-time, example: "2025-11-06T16:43:00Z" }
+          type: string
+          format: date-time
+          example: "2025-11-06T16:43:00Z"
         kind:
           type: string
           enum: [text, photo, gif]
@@ -566,40 +572,8 @@ components:
           example: delivered
         reactions:
           type: array
+          description: Reazioni associate al messaggio. Per i nuovi messaggi l'array è inizialmente vuoto.
           items: { $ref: "#/components/schemas/Reaction" }
-
-    ForwardedMessage:
-      type: object
-      required: [id, conversationId, senderId, senderName, sentAt, kind, status]
-      properties:
-        id: { type: string, example: "m_99" }
-        conversationId: { type: string, example: "c_7b1" }
-        senderId: { type: string, example: "u_123" }
-        senderName: { type: string, example: "Maria" }
-        sentAt:
-          { type: string, format: date-time, example: "2025-11-06T16:43:00Z" }
-        kind:
-          type: string
-          enum: [text, photo, gif]
-          example: text
-        text:
-          type: string
-          nullable: true
-          example: "Ok, perfetto."
-        mediaUrl:
-          type: string
-          format: uri
-          nullable: true
-          example: "https://cdn.example.com/media/abc.jpg"
-        forwardedFromMessageId:
-          type: string
-          nullable: true
-          example: "m_3e4"
-        status:
-          type: string
-          description: "spunte: consegnato=✓, visualizzato=✓✓"
-          enum: [delivered, read]
-          example: delivered
 
     Reaction:
       type: object
@@ -611,31 +585,41 @@ components:
         userName: { type: string, example: "Luca" }
         emoji: { type: string, example: "❤️" }
         createdAt:
-          { type: string, format: date-time, example: "2025-11-06T16:44:00Z" }
+          type: string
+          format: date-time
+          example: "2025-11-06T16:44:00Z"
 
     SendMessageRequest:
       type: object
-      required: [kind]
+      description: Messaggio testuale semplice (kind=text).
+      required: [kind, text]
       properties:
         kind:
           type: string
           enum: [text]
+          example: "text"
         text:
           type: string
           minLength: 1
+          example: "Ciao, ci sei nel pomeriggio?"
         replyToMessageId:
           type: string
           nullable: true
+          example: "m_f89"
 
     SendMediaMessageRequest:
       type: object
+      description: Messaggio con contenuto multimediale (foto o GIF).
+      required: [kind, file]
       properties:
         kind:
           type: string
           enum: [photo, gif]
+          example: "photo"
         file:
           type: string
           format: binary
         replyToMessageId:
           type: string
           nullable: true
+          example: "m_8f9"
