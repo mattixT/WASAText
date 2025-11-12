@@ -36,10 +36,11 @@ paths:
               properties:
                 name:
                   type: string
+                  description: Username alfanumerico.
                   pattern: "^.*?$"
                   minLength: 3
                   maxLength: 16
-                  example: Maria
+                  example: Maria_99
       responses:
         "201":
           description: Login eseguito con successo.
@@ -47,14 +48,19 @@ paths:
             application/json:
               schema:
                 type: object
+                description: Identificatore univoco della sessione.
                 properties:
                   identifier:
                     type: string
+                    description: Token identificativo utile per l'autenticazione
+                    minLength: 8
+                    maxLength: 64
                     example: "abcd1234"
   /me/name:
     put:
       tags: [me]
-      summary: Aggiorna il mio username (se disponibile).
+      summary: Aggiorna username.
+      description: Permette di aggiornare il mio username con un altro che non è già in uso.
       operationId: setMyUserName
       security: [{ bearerAuth: [] }]
       requestBody:
@@ -86,6 +92,7 @@ paths:
     put:
       tags: [me, media]
       summary: Imposta/Aggiorna la mia foto profilo.
+      description: Carica una nuova immagine e aggiorna la foto profilo dell'utente.
       operationId: setMyPhoto
       security: [{ bearerAuth: [] }]
       requestBody:
@@ -194,6 +201,7 @@ paths:
     post:
       tags: [messages]
       summary: Invia un nuovo messaggio (testo o media), opzionalmente in risposta.
+      description: Crea un nuovo messaggio nela conversazione indicata.
       operationId: sendMessage
       security: [{ bearerAuth: [] }]
       parameters:
@@ -254,6 +262,7 @@ paths:
     post:
       tags: [messages]
       summary: Aggiunge una reazione a un messaggio (comment).
+      description: Aggiunge la reazione specificata ad un certo messaggio indicato.
       operationId: commentMessage
       security: [{ bearerAuth: [] }]
       parameters:
@@ -285,6 +294,7 @@ paths:
     delete:
       tags: [messages]
       summary: Rimuove una reazione a un messaggio (uncomment).
+      description: Rimuove la reazione specificata, se inserita dall'utente autenticato.
       operationId: uncommentMessage
       security: [{ bearerAuth: [] }]
       parameters:
@@ -305,6 +315,7 @@ paths:
     delete:
       tags: [messages]
       summary: Cancella un mio messaggio.
+      description: Elimina il messaggio indicato se è stato inviato dall'utente autenticato.
       operationId: deleteMessage
       security: [{ bearerAuth: [] }]
       parameters:
@@ -349,6 +360,7 @@ paths:
     delete:
       tags: [groups]
       summary: Abbandonare un gruppo.
+      description: Rimuove l'utente autenticato dai membri del gruppo.
       operationId: leaveGroup
       security: [{ bearerAuth: [] }]
       parameters:
@@ -365,6 +377,7 @@ paths:
     put:
       tags: [groups]
       summary: Impostare/Aggiornare il nome del gruppo.
+      description: Aggiorna il nome del gruppo per la conversazione indicata.
       operationId: setGroupName
       security: [{ bearerAuth: [] }]
       parameters:
@@ -394,6 +407,7 @@ paths:
     put:
       tags: [groups, media]
       summary: Imposta/Aggiorna la foto del gruppo.
+      description: Carica una nuova immagine e la imposta come foto del gruppo indicato dall'id relativo alla conversazione.
       operationId: setGroupPhoto
       security: [{ bearerAuth: [] }]
       parameters:
@@ -421,6 +435,7 @@ paths:
     get:
       tags: [groups]
       summary: Ottenere i dettagli del gruppo.
+      description: Restituisce i dettagli completi del gruppo per la conversazione indicata.
       operationId: getGroup
       security: [{ bearerAuth: [] }]
       parameters:
