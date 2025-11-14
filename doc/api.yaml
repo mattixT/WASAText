@@ -2,65 +2,74 @@ openapi: 3.0.3
 
 info:
   title: WASAText
-  description: WASAText, un'applicazione per messaggiare con altri utenti usando chat singole o di gruppo tramite il tuo PC.
+  description: WASAText, an application for chatting with other users through direct or group conversations from your PC.
   version: 1.0.0
-
 servers:
   - url: "http://localhost:3000"
 
 tags:
   - name: login
+    description: Authentication and session-related operations.
   - name: me
+    description: Operations related to the authenticated user profile.
   - name: users
+    description: User search and lookup operations.
   - name: conversations
+    description: Operations related to conversations and message lists.
   - name: messages
+    description: Message creation, forwarding, reactions and deletion.
   - name: groups
+    description: Group membership and group management operations.
   - name: media
+    description: Media upload and image handling operations.
 
 paths:
   /session:
     post:
       tags: [login]
-      summary: Login semplificato.
+      summary: Simplified login.
       description: |
-        Se l'utente non esiste, viene creato, e viene restituito un identificatore. Se l'utente esiste, viene ritornato l'identificatore.
+        If the user does not exist, a new user is created and an identifier is returned. 
+        If the user already exists, the existing identifier is returned.
       operationId: doLogin
       requestBody:
-        description: Dettagli dell'utente.
+        description: User details for performing a simplified login.
         required: true
         content:
           application/json:
             schema:
               type: object
+              description: Required data to perform the simplified login.
               required: [name]
               properties:
                 name:
                   type: string
-                  description: Username alfanumerico.
-                  pattern: "^.*?$"
+                  description: Alphanumeric username.
+                  pattern: "^[A-Za-z0-9_]{3,16}$"
                   minLength: 3
                   maxLength: 16
                   example: Maria_99
       responses:
         "201":
-          description: Login eseguito con successo.
+          description: Login successfully completed.
           content:
             application/json:
               schema:
                 type: object
-                description: Identificatore univoco della sessione.
+                description: Unique session identifier.
                 properties:
                   identifier:
                     type: string
-                    description: Token identificativo utile per l'autenticazione
+                    description: Authentication token returned to the user.
+                    pattern: "^.{8,64}$"
                     minLength: 8
                     maxLength: 64
                     example: "abcd1234"
   /me/name:
     put:
       tags: [me]
-      summary: Aggiorna username.
-      description: Permette di aggiornare il mio username con un altro che non è già in uso.
+      summary: Update username.
+      description: Allows the authenticated user to update their username with another that is not already in use.
       operationId: setMyUserName
       security: [{ bearerAuth: [] }]
       requestBody:
@@ -69,30 +78,41 @@ paths:
           application/json:
             schema:
               type: object
+              description: Required data to update the user's username.
               required: [name]
               properties:
                 name:
                   type: string
-                  example: Maria_99
+                  description: New username to set.
+                  pattern: "^[A-Za-z0-9_]{3,16}$"
                   minLength: 3
                   maxLength: 16
+                  example: "Maria_99"
       responses:
         "200":
-          description: Username aggiornato con successo.
+          description: Username successfully updated.
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/User"
-        "409":
-          description: Username già in uso.
         "401":
           description: Unauthorized.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "409":
+          description: Username already in use.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
 
   /me/photo:
     put:
       tags: [me, media]
-      summary: Imposta/Aggiorna la mia foto profilo.
-      description: Carica una nuova immagine e aggiorna la foto profilo dell'utente.
+      summary: Set or update my profile photo.
+      description: Uploads a new image and updates the authenticated user's profile picture.
       operationId: setMyPhoto
       security: [{ bearerAuth: [] }]
       requestBody:
@@ -101,37 +121,50 @@ paths:
           multipart/form-data:
             schema:
               type: object
+              description: Object containing the profile image file.
               required: [file]
               properties:
                 file:
                   type: string
                   format: binary
+                  description: Binary image file (jpg, png, gif).
+                  minLength: 1
+                  maxLength: 5000000
+                  pattern: "^.*$"
+                  example: (binarystring)
       responses:
         "204":
-          description: Foto impostata/aggiornata.
+          description: Profile picture successfully set or updated.
         "401":
           description: Unauthorized.
   /users:
     get:
       tags: [users]
-      summary: Ricerca utenti per username.
-      description: Ricerca di un utente in base ad un prefisso o sottostringa specificati (non case-sensitive).
+      summary: Search users by username.
+      description: Search for users by a given prefix or substring (case-insensitive).
       operationId: searchUsers
       security: [{ bearerAuth: [] }]
       parameters:
         - in: query
           name: q
-          description: Prefisso o sottostringa dell'username da cercare.
+          description: Prefix or substring of the username to search for.
           required: true
-          schema: { type: string, minLength: 1 }
+          schema:
+            type: string
+            minLength: 1
+            maxLength: 32
+            pattern: "^[A-Za-z0-9_]{1,32}$"
           example: maria_099
       responses:
         "200":
-          description: Risultati della ricerca.
+          description: Search results.
           content:
             application/json:
               schema:
                 type: array
+                description: List of users matching the query.
+                minItems: 0
+                maxItems: 150
                 items:
                   $ref: "#/components/schemas/User"
         "401":
@@ -140,24 +173,29 @@ paths:
   /conversations:
     get:
       tags: [conversations]
-      summary: Lista delle conversazioni.
-      description: Restituisce le mie conversazioni ordinate per in ordine cronologico inverso in base al campo 'lastMessageAt'.
+      summary: List conversations.
+      description: Returns the user's conversations sorted in reverse chronological order based on the 'lastMessageAt' field.
       operationId: getMyConversations
       security: [{ bearerAuth: [] }]
       parameters:
         - in: query
           name: limit
+          description: Maximum number of conversations to return.
           schema: { type: integer, minimum: 1, maximum: 100, default: 20 }
         - in: query
           name: offset
+          description: Pagination offset.
           schema: { type: integer, minimum: 0, default: 0 }
       responses:
         "200":
-          description: Elenco di conversazioni.
+          description: List of conversations.
           content:
             application/json:
               schema:
                 type: array
+                description: Conversations sorted in reverse chronological order.
+                minItems: 0
+                maxItems: 150
                 items:
                   $ref: "#/components/schemas/ConversationSummary"
         "401":
@@ -166,47 +204,59 @@ paths:
   /conversations/{conversationId}:
     get:
       tags: [conversations]
-      summary: Recupera i messaggi di una conversazione.
+      summary: Retrieve the messages of a conversation.
       description: |
-        Restituisce i messaggi ordinati dal più recente al meno recente.
-        La lettura da parte del chiamante può aggiornare lo stato dei messaggi destinati a lui.
+        Returns the messages of the specified conversation, sorted from most recent to oldest.
+        Reading the messages may update their read/delivered status for the authenticated user.
       operationId: getConversation
       security: [{ bearerAuth: [] }]
       parameters:
         - $ref: "#/components/parameters/conversationId"
         - in: query
           name: limit
+          description: Defines the maximum number of messages to retrieve.
           schema: { type: integer, default: 50, minimum: 1, maximum: 200 }
         - in: query
           name: before
-          schema: { type: string, format: date-time }
-          description: Carica messaggi prima del timestamp indicato.
+          description: Loads messages sent before the specified timestamp.
+          schema:
+            type: string
+            format: date-time
+            pattern: "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z$"
+            minLength: 20
+            maxLength: 20
+            example: "2025-11-06T16:42:12Z"
       responses:
         "200":
-          description: Messaggi della conversazione.
+          description: Messages of the conversation.
           content:
             application/json:
               schema:
                 type: object
+                description: List of messages according to the chosen criteria.
                 properties:
                   messages:
                     type: array
+                    description: List of messages in reverse chronological order.
+                    minItems: 0
+                    maxItems: 300
                     items: { $ref: "#/components/schemas/Message" }
         "404":
-          description: Conversazione non trovata o accesso negato.
+          description: Conversation not found or access denied.
         "401":
           description: Unauthorized.
 
   /conversations/{conversationId}/messages:
     post:
       tags: [messages]
-      summary: Invia un nuovo messaggio (testo o media), opzionalmente in risposta.
-      description: Crea un nuovo messaggio nela conversazione indicata.
+      summary: Send a new message (text or media), optionally as a reply.
+      description: Creates a new message in the specified conversation.
       operationId: sendMessage
       security: [{ bearerAuth: [] }]
       parameters:
         - $ref: "#/components/parameters/conversationId"
       requestBody:
+        description: Data of the message to send (either text or media).
         required: true
         content:
           application/json:
@@ -217,84 +267,99 @@ paths:
               $ref: "#/components/schemas/SendMediaMessageRequest"
       responses:
         "201":
-          description: Messaggio inviato.
+          description: Message successfully sent.
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/Message"
         "404":
-          description: Conversazione non trovata o accesso negato.
+          description: Conversation not found or access denied.
         "401":
           description: Unauthorized.
 
   /messages/{messageId}/forward:
     post:
       tags: [messages]
-      summary: Inoltra un messaggio a un’altra conversazione.
-      description: Crea un nuovo messaggio nella conversazione di destinazione. Il nuovo messaggio ha un id di inoltro e nessuna reazione associata.
+      summary: Forward a message to another conversation.
+      description: |
+        Creates a new message in the target conversation.
+        The forwarded message has a forwarding reference and no associated reactions.
       operationId: forwardMessage
       security: [{ bearerAuth: [] }]
       parameters:
         - $ref: "#/components/parameters/messageId"
       requestBody:
+        description: Identifier of the conversation to which the message will be forwarded.
         required: true
         content:
           application/json:
             schema:
               type: object
+              description: Data required to forward the message to another conversation.
               required: [targetConversationId]
               properties:
                 targetConversationId:
                   type: string
+                  description: ID of the target conversation.
+                  pattern: "^c_[A-Za-z0-9]{2,24}$"
+                  minLength: 4
+                  maxLength: 26
+                  example: "c_ab12"
       responses:
         "201":
-          description: Messaggio inoltrato.
+          description: Message successfully forwarded.
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/Message"
         "404":
-          description: Messaggio o conversazione non trovati / accesso negato.
+          description: Message or conversation not found / access denied.
         "401":
           description: Unauthorized.
 
   /messages/{messageId}/reactions:
     post:
       tags: [messages]
-      summary: Aggiunge una reazione a un messaggio (comment).
-      description: Aggiunge la reazione specificata ad un certo messaggio indicato.
+      summary: Add a reaction to a message (comment).
+      description: Adds the specified reaction to the given message.
       operationId: commentMessage
       security: [{ bearerAuth: [] }]
       parameters:
         - $ref: "#/components/parameters/messageId"
       requestBody:
+        description: Data required to add a reaction to the message.
         required: true
         content:
           application/json:
             schema:
               type: object
+              description: Object specifying the emoji to use as a reaction.
               required: [emoji]
               properties:
                 emoji:
                   type: string
+                  description: Emoji to be associated with the message (single emoji).
+                  minLength: 1
+                  maxLength: 15
+                  pattern: "^.{1,15}$"
                   example: "❤️"
       responses:
         "201":
-          description: Reazione aggiunta.
+          description: Reaction successfully added.
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/Reaction"
         "404":
-          description: Messaggio non trovato o accesso negato.
+          description: Message not found or access denied.
         "401":
           description: Unauthorized.
 
   /messages/{messageId}/reactions/{reactionId}:
     delete:
       tags: [messages]
-      summary: Rimuove una reazione a un messaggio (uncomment).
-      description: Rimuove la reazione specificata, se inserita dall'utente autenticato.
+      summary: Remove a reaction from a message (uncomment).
+      description: Removes the specified reaction, only if it was added by the authenticated user.
       operationId: uncommentMessage
       security: [{ bearerAuth: [] }]
       parameters:
@@ -302,153 +367,181 @@ paths:
         - in: path
           name: reactionId
           required: true
-          schema: { type: string }
+          description: Identifier of the reaction to remove.
+          schema:
+            type: string
+            pattern: "^r_[A-Za-z0-9]{2,24}$"
+            minLength: 4
+            maxLength: 26
+            example: "r_77"
       responses:
         "204":
-          description: Reazione rimossa.
+          description: Reaction successfully removed.
         "404":
-          description: Reazione non trovata o non di proprietà dell'utente.
+          description: Reaction not found or not owned by the user.
         "401":
           description: Unauthorized.
 
   /messages/{messageId}:
     delete:
       tags: [messages]
-      summary: Cancella un mio messaggio.
-      description: Elimina il messaggio indicato se è stato inviato dall'utente autenticato.
+      summary: Delete one of my messages.
+      description: Deletes the specified message if it was sent by the authenticated user.
       operationId: deleteMessage
       security: [{ bearerAuth: [] }]
       parameters:
         - $ref: "#/components/parameters/messageId"
       responses:
         "204":
-          description: Messaggio cancellato.
+          description: Message successfully deleted.
         "404":
-          description: Messaggio non trovato o non di proprietà dell'utente.
+          description: Message not found or not owned by the user.
         "401":
           description: Unauthorized.
 
   /conversations/{conversationId}/members:
     post:
       tags: [groups]
-      summary: Aggiunge uno o più utenti a un gruppo.
-      description: Consentito ai membri esistenti del gruppo.
+      summary: Add one or more users to a group.
+      description: Allowed only for existing members of the group.
       operationId: addToGroup
       security: [{ bearerAuth: [] }]
       parameters:
         - $ref: "#/components/parameters/conversationId"
       requestBody:
+        description: List of usernames to add to the group.
         required: true
         content:
           application/json:
             schema:
               type: object
+              description: Object containing the usernames of users to add to the group.
               required: [usernames]
               properties:
                 usernames:
                   type: array
-                  items: { type: string, example: "Luca" }
+                  description: List of usernames.
+                  minItems: 1
+                  maxItems: 150
+                  items:
+                    type: string
+                    description: Username of the user to add.
+                    pattern: "^[A-Za-z0-9_]{3,16}$"
+                    minLength: 3
+                    maxLength: 16
+                    example: "Luca_93"
       responses:
         "204":
-          description: Membri aggiunti.
+          description: Members added successfully.
         "404":
-          description: Gruppo non trovato o accesso negato.
+          description: Group not found or access denied.
         "401":
           description: Unauthorized.
 
   /conversations/{conversationId}/members/me:
     delete:
       tags: [groups]
-      summary: Abbandonare un gruppo.
-      description: Rimuove l'utente autenticato dai membri del gruppo.
+      summary: Leave a group.
+      description: Removes the authenticated user from the group.
       operationId: leaveGroup
       security: [{ bearerAuth: [] }]
       parameters:
         - $ref: "#/components/parameters/conversationId"
       responses:
         "204":
-          description: Gruppo abbandonato.
+          description: Successfully left the group.
         "404":
-          description: Gruppo non trovato o accesso negato.
+          description: Group not found or access denied.
         "401":
           description: Unauthorized.
 
   /conversations/{conversationId}/name:
     put:
       tags: [groups]
-      summary: Impostare/Aggiornare il nome del gruppo.
-      description: Aggiorna il nome del gruppo per la conversazione indicata.
+      summary: Set or update the group name.
+      description: Updates the name of the group associated with the specified conversation.
       operationId: setGroupName
       security: [{ bearerAuth: [] }]
       parameters:
         - $ref: "#/components/parameters/conversationId"
       requestBody:
+        description: The new name to assign to the group.
         required: true
         content:
           application/json:
             schema:
               type: object
+              description: Object containing the new group name.
               required: [name]
               properties:
                 name:
                   type: string
-                  example: NuovoNomeGruppo
+                  description: New name to assign to the group.
                   minLength: 1
                   maxLength: 64
+                  pattern: "^.{1,64}$"
+                  example: "NewGroupName"
       responses:
         "204":
-          description: Nome del gruppo impostato/aggiornato.
+          description: Group name successfully updated.
         "404":
-          description: Gruppo non trovato o accesso negato.
+          description: Group not found or access denied.
         "401":
           description: Unauthorized.
 
   /conversations/{conversationId}/photo:
     put:
       tags: [groups, media]
-      summary: Imposta/Aggiorna la foto del gruppo.
-      description: Carica una nuova immagine e la imposta come foto del gruppo indicato dall'id relativo alla conversazione.
+      summary: Set or update the group photo.
+      description: Uploads a new image and sets it as the photo of the group associated with the specified conversation.
       operationId: setGroupPhoto
       security: [{ bearerAuth: [] }]
       parameters:
         - $ref: "#/components/parameters/conversationId"
       requestBody:
+        description: Image file to set as the new group photo.
         required: true
         content:
           multipart/form-data:
             schema:
               type: object
+              description: Object containing the image file to upload.
               required: [file]
               properties:
                 file:
                   type: string
                   format: binary
+                  description: Binary image file (jpg, png, gif).
+                  minLength: 1
+                  maxLength: 5000000
+                  pattern: "^.*$"
+                  example: (binarystring)
       responses:
         "204":
-          description: Foto aggiornata
+          description: Group photo successfully updated.
         "404":
-          description: Gruppo non trovato o accesso negato
+          description: Group not found or access denied.
         "401":
           description: Unauthorized
 
   /conversations/{conversationId}/group:
     get:
       tags: [groups]
-      summary: Ottenere i dettagli del gruppo.
-      description: Restituisce i dettagli completi del gruppo per la conversazione indicata.
+      summary: Get group details.
+      description: Returns the complete details of the group associated with the specified conversation.
       operationId: getGroup
       security: [{ bearerAuth: [] }]
       parameters:
         - $ref: "#/components/parameters/conversationId"
       responses:
         "200":
-          description: Dettagli del gruppo.
+          description: Group details successfully retrieved.
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/Group"
         "404":
-          description: Gruppo non trovato.
+          description: Group not found.
         "401":
           description: Unauthorized
 
@@ -458,183 +551,370 @@ components:
       type: http
       scheme: bearer
       bearerFormat: user-identifier
+      description: |
+        Authentication scheme using a Bearer token.
+        The token represents the unique user identifier returned by the /session login endpoint.
 
   parameters:
     conversationId:
       in: path
       name: conversationId
       required: true
-      schema: { type: string }
+      description: Unique identifier of the conversation.
+      schema:
+        type: string
+        pattern: "^c_[A-Za-z0-9]{2,24}$"
+        minLength: 4
+        maxLength: 26
+        example: "c_ab12"
     messageId:
       in: path
       name: messageId
       required: true
-      schema: { type: string }
+      description: Unique identifier of the message.
+      schema:
+        type: string
+        pattern: "^m_[A-Za-z0-9]{2,24}$"
+        minLength: 4
+        maxLength: 26
+        example: "m_9a"
 
   schemas:
     User:
       type: object
+      description: Model representing an application user.
       required: [id, name]
       properties:
         id:
           type: string
+          description: Unique identifier of the user.
+          pattern: "^u_[A-Za-z0-9]{2,24}$"
+          minLength: 4
+          maxLength: 26
           example: "u_123"
         name:
           type: string
-          example: "Maria"
+          description: Username chosen by the user.
+          pattern: "^[A-Za-z0-9_]{3,16}$"
+          minLength: 3
+          maxLength: 16
+          example: "Maria9_8"
         photoUrl:
           type: string
+          description: Public URL of the user's profile picture.
           format: uri
-          nullable: true
+          pattern: "^https?://.+$"
+          minLength: 10
+          maxLength: 2048
+          example: "https://c.example.com/users/maria.jpg"
 
     Group:
       type: object
+      description: Model representing a conversation group.
       required: [id, name, members]
       properties:
         id:
           type: string
+          description: Unique identifier of the group.
+          pattern: "^g_[A-Za-z0-9]{2,24}$"
+          minLength: 4
+          maxLength: 26
           example: "g_91"
         name:
           type: string
-          example: "Amici"
+          description: Name assigned to the group.
+          pattern: "^.{1,100}$"
+          minLength: 1
+          maxLength: 100
+          example: "Amici2004"
         photoUrl:
           type: string
+          description: Public URL of the group's profile picture.
           format: uri
-          nullable: true
-          example: "https://cdn.example.com/groups/amici.jpg"
+          pattern: "^https?://.+$"
+          minLength: 10
+          maxLength: 2048
+          example: "https://c.example.com/groups/amici2004.jpg"
         members:
           type: array
-          description: Lista degli utenti appartenenti al gruppo
+          description: List of users who are members of the group.
+          minItems: 1
+          maxItems: 512
           items:
             $ref: "#/components/schemas/User"
         createdAt:
           type: string
+          description: Timestamp when the group was created.
           format: date-time
-          example: "2025-11-01T09:00:00Z"
+          pattern: "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z$"
+          minLength: 20
+          maxLength: 20
+          example: "2025-11-13T09:00:00Z"
         createdBy:
           $ref: "#/components/schemas/User"
 
     ConversationSummary:
       type: object
+      description: Compact representation of a conversation in the list view.
       required: [id, kind, title, lastMessageAt, lastSnippet, unreadCount]
       properties:
         id:
           type: string
+          description: Unique identifier of the conversation.
+          pattern: "^c_[A-Za-z0-9]{2,24}$"
+          minLength: 4
+          maxLength: 26
           example: "c_7b1"
         kind:
           type: string
+          description: Type of conversation (direct or group).
           enum: [direct, group]
+          pattern: "^(direct|group)$"
+          minLength: 5
+          maxLength: 6
           example: "direct"
         title:
           type: string
-          description: Username (direct) o nome del gruppo
+          description: Username (for direct chats) or group name (for group chats).
+          pattern: "^.{1,100}$"
+          minLength: 1
+          maxLength: 100
           example: "Luca"
         photoUrl:
           type: string
+          description: URL of the conversation picture.
           format: uri
-          nullable: true
-          example: "https://cdn.example.com/u/luca_amici.jpg"
+          pattern: "^https?://.+$"
+          minLength: 10
+          maxLength: 2048
+          example: "https://c.example.com/u/luca_amici.jpg"
         lastMessageAt:
           type: string
+          description: Timestamp of the last message sent in the conversation.
           format: date-time
+          pattern: "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z$"
+          minLength: 20
+          maxLength: 20
           example: "2025-11-06T16:42:12Z"
         lastSnippet:
           type: string
-          description: Anteprima testo o segnaposto per media (es. "[photo]")
+          description: Preview of the last message.
+          minLength: 1
+          maxLength: 140
+          pattern: "^.{1,140}$"
           example: "[photo]"
         unreadCount:
           type: integer
+          description: Number of messages the user has not yet read.
           minimum: 0
+          maximum: 10000
           example: 3
 
     Message:
       type: object
+      description: Message belonging to a conversation.
       required: [id, conversationId, senderId, senderName, sentAt, kind, status]
       properties:
-        id: { type: string, example: "m_99" }
-        conversationId: { type: string, example: "c_7b1" }
-        senderId: { type: string, example: "u_123" }
-        senderName: { type: string, example: "Maria" }
+        id:
+          type: string
+          description: Unique identifier of the message.
+          pattern: "^m_[A-Za-z0-9]{2,24}$"
+          minLength: 4
+          maxLength: 26
+          example: "m_99"
+        conversationId:
+          type: string
+          description: Identifier of the conversation this message belongs to.
+          pattern: "^c_[A-Za-z0-9]{2,24}$"
+          minLength: 4
+          maxLength: 26
+          example: "c_7b1"
+        senderId:
+          type: string
+          description: Identifier of the user who sent the message.
+          pattern: "^u_[A-Za-z0-9]{2,24}$"
+          minLength: 4
+          maxLength: 26
+          example: "u_123"
+        senderName:
+          type: string
+          description: Username of the sender at the time the message was sent.
+          minLength: 1
+          maxLength: 32
+          pattern: "^.{1,32}$"
+          example: "Maria"
         sentAt:
           type: string
+          description: Timestamp when the message was sent.
           format: date-time
-          example: "2025-11-06T16:43:00Z"
+          pattern: "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z$"
+          minLength: 20
+          maxLength: 20
+          example: "2025-11-06T16:54:00Z"
         kind:
           type: string
+          description: Type of the message.
           enum: [text, photo, gif]
-          example: text
+          pattern: "^(text|photo|gif)$"
+          minLength: 3
+          maxLength: 5
+          example: "text"
         text:
           type: string
-          nullable: true
-          example: "Ok, perfetto."
+          description: Text content of the message.
+          pattern: "^.{1,4000}$"
+          minLength: 1
+          maxLength: 4000
+          example: "Ok, perfect"
         mediaUrl:
           type: string
+          description: URL of the media content (photo/GIF).
           format: uri
-          nullable: true
+          pattern: "^https?://.+$"
+          minLength: 10
+          maxLength: 2048
           example: "https://cdn.example.com/media/abc.jpg"
         replyToMessageId:
           type: string
-          nullable: true
+          description: ID of the message this one replies to, if present.
+          pattern: "^m_[A-Za-z0-9]{2,24}$"
+          minLength: 4
+          maxLength: 26
           example: "m_9f8"
         forwardedFromMessageId:
           type: string
-          nullable: true
+          description: ID of the original message from which this one was forwarded.
+          pattern: "^m_[A-Za-z0-9]{2,24}$"
+          minLength: 4
+          maxLength: 26
           example: "m_3e4"
         status:
           type: string
-          description: "spunte: consegnato=✓, visualizzato=✓✓"
+          description: Message delivery/read status (“delivered=✓, read=✓✓”).
           enum: [delivered, read]
-          example: delivered
+          pattern: "^(delivered|read)$"
+          minLength: 4
+          maxLength: 9
+          example: "read"
         reactions:
           type: array
-          description: Reazioni associate al messaggio. Per i nuovi messaggi l'array è inizialmente vuoto.
-          items: { $ref: "#/components/schemas/Reaction" }
+          description: Reactions associated with the message (empty for new messages).
+          minItems: 0
+          maxItems: 200
+          items:
+            $ref: "#/components/schemas/Reaction"
 
     Reaction:
       type: object
+      description: Reaction applied to a message.
       required: [id, messageId, userId, userName, emoji, createdAt]
       properties:
-        id: { type: string, example: "r_77" }
-        messageId: { type: string, example: "m_9f" }
-        userId: { type: string, example: "u_123" }
-        userName: { type: string, example: "Luca" }
-        emoji: { type: string, example: "❤️" }
+        id:
+          type: string
+          description: Unique identifier of the reaction.
+          pattern: "^r_[A-Za-z0-9]{2,24}$"
+          minLength: 4
+          maxLength: 26
+          example: "r_77"
+        messageId:
+          type: string
+          description: ID of the message to which the reaction belongs.
+          pattern: "^m_[A-Za-z0-9]{2,24}$"
+          minLength: 4
+          maxLength: 26
+          example: "m_9f"
+        userId:
+          type: string
+          description: ID of the user who added the reaction.
+          pattern: "^u_[A-Za-z0-9]{2,24}$"
+          minLength: 4
+          maxLength: 26
+          example: "u_123"
+        userName:
+          type: string
+          description: Username of the user at the time the reaction was added.
+          pattern: "^.{1,32}$"
+          minLength: 1
+          maxLength: 32
+          example: "Luca"
+        emoji:
+          type: string
+          description: Emoji used as the reaction.
+          pattern: "^.{1,10}$"
+          minLength: 1
+          maxLength: 10
+          example: "❤️"
         createdAt:
           type: string
+          description: Timestamp when the reaction was created.
           format: date-time
+          pattern: "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z$"
+          minLength: 20
+          maxLength: 20
           example: "2025-11-06T16:44:00Z"
 
     SendMessageRequest:
       type: object
-      description: Messaggio testuale semplice (kind=text).
+      description: Request to send a text message.
       required: [kind, text]
       properties:
         kind:
           type: string
+          description: Type of message (kind=text).
           enum: [text]
+          pattern: "^text$"
+          minLength: 4
+          maxLength: 4
           example: "text"
         text:
           type: string
+          description: Text content of the message.
+          pattern: "^.{1,4000}$"
           minLength: 1
-          example: "Ciao, ci sei nel pomeriggio?"
+          maxLength: 4000
+          example: "Hi, are you at home this afternoon?"
         replyToMessageId:
           type: string
-          nullable: true
+          description: ID of the message being replied to (if present).
+          pattern: "^m_[A-Za-z0-9]{2,24}$"
+          minLength: 4
+          maxLength: 26
           example: "m_f89"
 
     SendMediaMessageRequest:
       type: object
-      description: Messaggio con contenuto multimediale (foto o GIF).
+      description: Request for sending a multimedia message (photo or GIF).
       required: [kind, file]
       properties:
         kind:
           type: string
+          description: Type of multimedia message.
           enum: [photo, gif]
+          pattern: "^(photo|gif)$"
+          minLength: 3
+          maxLength: 5
           example: "photo"
         file:
           type: string
           format: binary
+          description: Binary image file (jpg, png, gif).
+          minLength: 1
+          maxLength: 5000000
+          pattern: "^.*$"
+          example: (binarystring)
         replyToMessageId:
           type: string
-          nullable: true
+          description: ID of the message being replied to, if applicable.
+          pattern: "^m_[A-Za-z0-9]{2,24}$"
+          minLength: 4
+          maxLength: 26
           example: "m_8f9"
+
+    Error:
+      type: object
+      properties:
+        error:
+          type: string
+          description: Error message
+      required:
+        - error
