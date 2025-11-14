@@ -5,7 +5,7 @@ info:
   description: WASAText, an application for chatting with other users through direct or group conversations from your PC.
   version: 1.0.0
 servers:
-  - url: "http://localhost:3000"
+  - url: "http://localhost:3000/v1"
 
 tags:
   - name: login
@@ -27,7 +27,7 @@ paths:
   /session:
     post:
       tags: [login]
-      summary: Simplified login.
+      summary: Simplified login
       description: |
         If the user does not exist, a new user is created and an identifier is returned. 
         If the user already exists, the existing identifier is returned.
@@ -65,10 +65,12 @@ paths:
                     minLength: 8
                     maxLength: 64
                     example: "abcd1234"
+                example:
+                  file: "abcd1234"
   /me/name:
     put:
       tags: [me]
-      summary: Update username.
+      summary: Update username
       description: Allows the authenticated user to update their username with another that is not already in use.
       operationId: setMyUserName
       security: [{ bearerAuth: [] }]
@@ -111,7 +113,7 @@ paths:
   /me/photo:
     put:
       tags: [me, media]
-      summary: Set or update my profile photo.
+      summary: Set or update my profile photo
       description: Uploads a new image and updates the authenticated user's profile picture.
       operationId: setMyPhoto
       security: [{ bearerAuth: [] }]
@@ -131,16 +133,26 @@ paths:
                   minLength: 1
                   maxLength: 5000000
                   pattern: "^.*$"
-                  example: (binarystring)
+                  example: "profile.jpg"
+              example:
+                file: "profile.jpg"
       responses:
-        "204":
+        "200":
           description: Profile picture successfully set or updated.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SuccessMessage"
         "401":
           description: Unauthorized.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
   /users:
     get:
       tags: [users]
-      summary: Search users by username.
+      summary: Search users by username
       description: Search for users by a given prefix or substring (case-insensitive).
       operationId: searchUsers
       security: [{ bearerAuth: [] }]
@@ -161,50 +173,105 @@ paths:
           content:
             application/json:
               schema:
-                type: array
-                description: List of users matching the query.
-                minItems: 0
-                maxItems: 150
-                items:
-                  $ref: "#/components/schemas/User"
+                type: object
+                description: Users matching the query.
+                properties:
+                  users:
+                    type: array
+                    description: List of users matching the query.
+                    minItems: 0
+                    maxItems: 150
+                    items:
+                      $ref: "#/components/schemas/User"
+                required:
+                  - users
+              example:
+                users:
+                  - id: "u_123"
+                    name: "Maria9_8"
+                    photoUrl: "https://c.example.com/users/maria.jpg"
+                  - id: "u_7f2"
+                    name: "Luca04"
+                    photoUrl: "https://c.example.com/users/luca.jpg"
         "401":
           description: Unauthorized.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
 
   /conversations:
     get:
       tags: [conversations]
-      summary: List conversations.
+      summary: List conversations
       description: Returns the user's conversations sorted in reverse chronological order based on the 'lastMessageAt' field.
       operationId: getMyConversations
       security: [{ bearerAuth: [] }]
       parameters:
         - in: query
-          name: limit
-          description: Maximum number of conversations to return.
-          schema: { type: integer, minimum: 1, maximum: 100, default: 20 }
+          name: pageToken
+          description: Opaque token used for pagination (returned by previous calls).
+          schema:
+            type: string
+            minLength: 1
+            maxLength: 512
+            pattern: ".*"
+          example: "eyJjcnNyIjoyMH0"
         - in: query
-          name: offset
-          description: Pagination offset.
-          schema: { type: integer, minimum: 0, default: 0 }
+          name: pageSize
+          description: Maximum number of conversations to return.
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 20
+          example: 20
       responses:
         "200":
           description: List of conversations.
           content:
             application/json:
               schema:
-                type: array
+                type: object
                 description: Conversations sorted in reverse chronological order.
-                minItems: 0
-                maxItems: 150
-                items:
-                  $ref: "#/components/schemas/ConversationSummary"
+                properties:
+                  conversations:
+                    type: array
+                    description: List of onversations sorted in reverse chronological order.
+                    minItems: 0
+                    maxItems: 150
+                    items:
+                      $ref: "#/components/schemas/ConversationSummary"
+                required:
+                  - conversations
+                example:
+                  conversations:
+                    - id: "c_7b1"
+                      kind: "group"
+                      title: "Friends2004"
+                      photoUrl: "https://c.example.com/groups/friends2004.jpg"
+                      lastMessageAt: "2025-11-13T20:31:00Z"
+                      lastSnippet: "Are we going to see each other tonight?"
+                      unreadCount: 2
+                    - id: "c_9z3"
+                      kind: "direct"
+                      title: "Luca"
+                      photoUrl: "https://c.example.com/u/luca_amici.jpg"
+                      lastMessageAt: "2025-11-12T18:05:00Z"
+                      lastSnippet: "Send me the travel pictures!"
+                      unreadCount: 0
+
         "401":
           description: Unauthorized.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
 
   /conversations/{conversationId}:
     get:
       tags: [conversations]
-      summary: Retrieve the messages of a conversation.
+      summary: Retrieve the messages of a conversation
       description: |
         Returns the messages of the specified conversation, sorted from most recent to oldest.
         Reading the messages may update their read/delivered status for the authenticated user.
@@ -240,16 +307,53 @@ paths:
                     description: List of messages in reverse chronological order.
                     minItems: 0
                     maxItems: 300
-                    items: { $ref: "#/components/schemas/Message" }
+                    items:
+                      $ref: "#/components/schemas/Message"
+                required:
+                  - messages
+                example:
+                  messages:
+                    - id: "m_99"
+                      conversationId: "c_7b1"
+                      senderId: "u_123"
+                      senderName: "Maria"
+                      sentAt: "2025-11-06T16:54:00Z"
+                      kind: "text"
+                      text: "Ok, perfect"
+                      status: "read"
+                      reactions: []
+                    - id: "m_100"
+                      conversationId: "c_7b1"
+                      senderId: "u_7f2"
+                      senderName: "Luca"
+                      sentAt: "2025-11-06T16:55:30Z"
+                      kind: "photo"
+                      mediaUrl: "https://cdn.example.com/media/pic001.jpg"
+                      status: "delivered"
+                      reactions:
+                        - id: "r_77"
+                          messageId: "m_100"
+                          userId: "u_123"
+                          userName: "Maria"
+                          emoji: "❤️"
+                          createdAt: "2025-11-06T16:56:00Z"
         "404":
           description: Conversation not found or access denied.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
         "401":
           description: Unauthorized.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
 
   /conversations/{conversationId}/messages:
     post:
       tags: [messages]
-      summary: Send a new message (text or media), optionally as a reply.
+      summary: Send a new message (text or media), optionally as a reply
       description: Creates a new message in the specified conversation.
       operationId: sendMessage
       security: [{ bearerAuth: [] }]
@@ -274,13 +378,21 @@ paths:
                 $ref: "#/components/schemas/Message"
         "404":
           description: Conversation not found or access denied.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
         "401":
           description: Unauthorized.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
 
   /messages/{messageId}/forward:
     post:
       tags: [messages]
-      summary: Forward a message to another conversation.
+      summary: Forward a message to another conversation
       description: |
         Creates a new message in the target conversation.
         The forwarded message has a forwarding reference and no associated reactions.
@@ -314,13 +426,21 @@ paths:
                 $ref: "#/components/schemas/Message"
         "404":
           description: Message or conversation not found / access denied.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
         "401":
           description: Unauthorized.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
 
   /messages/{messageId}/reactions:
     post:
       tags: [messages]
-      summary: Add a reaction to a message (comment).
+      summary: Add a reaction to a message (comment)
       description: Adds the specified reaction to the given message.
       operationId: commentMessage
       security: [{ bearerAuth: [] }]
@@ -352,13 +472,21 @@ paths:
                 $ref: "#/components/schemas/Reaction"
         "404":
           description: Message not found or access denied.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
         "401":
           description: Unauthorized.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
 
   /messages/{messageId}/reactions/{reactionId}:
     delete:
       tags: [messages]
-      summary: Remove a reaction from a message (uncomment).
+      summary: Remove a reaction from a message (uncomment)
       description: Removes the specified reaction, only if it was added by the authenticated user.
       operationId: uncommentMessage
       security: [{ bearerAuth: [] }]
@@ -379,13 +507,21 @@ paths:
           description: Reaction successfully removed.
         "404":
           description: Reaction not found or not owned by the user.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
         "401":
           description: Unauthorized.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
 
   /messages/{messageId}:
     delete:
       tags: [messages]
-      summary: Delete one of my messages.
+      summary: Delete one of my messages
       description: Deletes the specified message if it was sent by the authenticated user.
       operationId: deleteMessage
       security: [{ bearerAuth: [] }]
@@ -396,13 +532,21 @@ paths:
           description: Message successfully deleted.
         "404":
           description: Message not found or not owned by the user.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
         "401":
           description: Unauthorized.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
 
   /conversations/{conversationId}/members:
     post:
       tags: [groups]
-      summary: Add one or more users to a group.
+      summary: Add one or more users to a group
       description: Allowed only for existing members of the group.
       operationId: addToGroup
       security: [{ bearerAuth: [] }]
@@ -435,13 +579,21 @@ paths:
           description: Members added successfully.
         "404":
           description: Group not found or access denied.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
         "401":
           description: Unauthorized.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
 
   /conversations/{conversationId}/members/me:
     delete:
       tags: [groups]
-      summary: Leave a group.
+      summary: Leave a group
       description: Removes the authenticated user from the group.
       operationId: leaveGroup
       security: [{ bearerAuth: [] }]
@@ -452,13 +604,21 @@ paths:
           description: Successfully left the group.
         "404":
           description: Group not found or access denied.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
         "401":
           description: Unauthorized.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
 
   /conversations/{conversationId}/name:
     put:
       tags: [groups]
-      summary: Set or update the group name.
+      summary: Set or update the group name
       description: Updates the name of the group associated with the specified conversation.
       operationId: setGroupName
       security: [{ bearerAuth: [] }]
@@ -482,17 +642,29 @@ paths:
                   pattern: "^.{1,64}$"
                   example: "NewGroupName"
       responses:
-        "204":
+        "200":
           description: Group name successfully updated.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SuccessMessage"
         "404":
           description: Group not found or access denied.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
         "401":
           description: Unauthorized.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
 
   /conversations/{conversationId}/photo:
     put:
       tags: [groups, media]
-      summary: Set or update the group photo.
+      summary: Set or update the group photo
       description: Uploads a new image and sets it as the photo of the group associated with the specified conversation.
       operationId: setGroupPhoto
       security: [{ bearerAuth: [] }]
@@ -517,17 +689,29 @@ paths:
                   pattern: "^.*$"
                   example: (binarystring)
       responses:
-        "204":
+        "200":
           description: Group photo successfully updated.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SuccessMessage"
         "404":
           description: Group not found or access denied.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
         "401":
           description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
 
   /conversations/{conversationId}/group:
     get:
       tags: [groups]
-      summary: Get group details.
+      summary: Get group details
       description: Returns the complete details of the group associated with the specified conversation.
       operationId: getGroup
       security: [{ bearerAuth: [] }]
@@ -542,8 +726,16 @@ paths:
                 $ref: "#/components/schemas/Group"
         "404":
           description: Group not found.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
         "401":
           description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
 
 components:
   securitySchemes:
@@ -602,11 +794,15 @@ components:
         photoUrl:
           type: string
           description: Public URL of the user's profile picture.
-          format: uri
+          format: url
           pattern: "^https?://.+$"
           minLength: 10
           maxLength: 2048
           example: "https://c.example.com/users/maria.jpg"
+      example:
+        id: "u_1235"
+        name: "Maria9_8"
+        photoUrl: "https://c.example.com/users/maria.jpg"
 
     Group:
       type: object
@@ -630,7 +826,7 @@ components:
         photoUrl:
           type: string
           description: Public URL of the group's profile picture.
-          format: uri
+          format: url
           pattern: "^https?://.+$"
           minLength: 10
           maxLength: 2048
@@ -652,6 +848,22 @@ components:
           example: "2025-11-13T09:00:00Z"
         createdBy:
           $ref: "#/components/schemas/User"
+      example:
+        id: "g_91"
+        name: "Amici2004"
+        photoUrl: "https://c.example.com/groups/amici2004.jpg"
+        members:
+          - id: "u_123"
+            name: "Maria9_8"
+            photoUrl: "https://c.example.com/users/maria.jpg"
+          - id: "u_7f2"
+            name: "Luca04"
+            photoUrl: "https://c.example.com/users/luca.jpg"
+        createdAt: "2025-11-13T09:00:00Z"
+        createdBy:
+          id: "u_123"
+          name: "Maria9_8"
+          photoUrl: "https://c.example.com/users/maria.jpg"
 
     ConversationSummary:
       type: object
@@ -683,7 +895,7 @@ components:
         photoUrl:
           type: string
           description: URL of the conversation picture.
-          format: uri
+          format: url
           pattern: "^https?://.+$"
           minLength: 10
           maxLength: 2048
@@ -769,9 +981,9 @@ components:
         mediaUrl:
           type: string
           description: URL of the media content (photo/GIF).
-          format: uri
+          format: url
           pattern: "^https?://.+$"
-          minLength: 10
+          minLength: 1
           maxLength: 2048
           example: "https://cdn.example.com/media/abc.jpg"
         replyToMessageId:
@@ -803,6 +1015,18 @@ components:
           maxItems: 200
           items:
             $ref: "#/components/schemas/Reaction"
+      example:
+        id: "m_99"
+        conversationId: "c_7b1"
+        senderId: "u_123"
+        senderName: "Maria"
+        sentAt: "2025-11-06T16:54:00Z"
+        kind: "text"
+        text: "Ok, perfect"
+        replyToMessageId: "m_9f8"
+        forwardedFromMessageId: "m_3e4"
+        status: "read"
+        reactions: []
 
     Reaction:
       type: object
@@ -852,6 +1076,13 @@ components:
           minLength: 20
           maxLength: 20
           example: "2025-11-06T16:44:00Z"
+      example:
+        id: "r_77"
+        messageId: "m_9f"
+        userId: "u_123"
+        userName: "Luca"
+        emoji: "❤️"
+        createdAt: "2025-11-06T16:44:00Z"
 
     SendMessageRequest:
       type: object
@@ -912,9 +1143,23 @@ components:
 
     Error:
       type: object
+      description: Error model used to return a response body for 404 and 401 errors.
       properties:
         error:
           type: string
-          description: Error message
+          description: Text of the error message.
       required:
         - error
+      example:
+        error: "Resource not found"
+
+    SuccessMessage:
+      type: object
+      description: Standard success response returned when an operation ends correctly.
+      properties:
+        message:
+          description: Testo del messaggio di successo.
+          type: string
+      required: [message]
+      example:
+        message: "Operation completed successfully"
