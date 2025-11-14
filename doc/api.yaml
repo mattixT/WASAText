@@ -1,3 +1,4 @@
+# OpenAPI base information
 openapi: 3.0.3
 
 info:
@@ -7,6 +8,7 @@ info:
 servers:
   - url: "http://localhost:3000/v1"
 
+# ---- Tags definitions ----
 tags:
   - name: login
     description: Authentication and session-related operations.
@@ -23,7 +25,9 @@ tags:
   - name: media
     description: Media upload and image handling operations.
 
+# ---- API endpoints ----
 paths:
+  # ---- Session and authentication ----
   /session:
     post:
       tags: [login]
@@ -67,6 +71,8 @@ paths:
                     example: "abcd1234"
                 example:
                   file: "abcd1234"
+
+  # ---- Profile management ----
   /me/name:
     put:
       tags: [me]
@@ -149,6 +155,8 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Error"
+
+  # ---- User search ----
   /users:
     get:
       tags: [users]
@@ -200,6 +208,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/Error"
 
+  # ---- Conversation listing ----
   /conversations:
     get:
       tags: [conversations]
@@ -237,7 +246,7 @@ paths:
                 properties:
                   conversations:
                     type: array
-                    description: List of onversations sorted in reverse chronological order.
+                    description: List of conversations sorted in reverse chronological order.
                     minItems: 0
                     maxItems: 150
                     items:
@@ -268,6 +277,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/Error"
 
+  # ---- Conversation messages ----
   /conversations/{conversationId}:
     get:
       tags: [conversations]
@@ -350,6 +360,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/Error"
 
+  # ---- Message creation ----
   /conversations/{conversationId}/messages:
     post:
       tags: [messages]
@@ -389,6 +400,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/Error"
 
+  # ---- Message forwarding ----
   /messages/{messageId}/forward:
     post:
       tags: [messages]
@@ -437,6 +449,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/Error"
 
+  # ---- Message reactions ----
   /messages/{messageId}/reactions:
     post:
       tags: [messages]
@@ -518,6 +531,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/Error"
 
+  # ---- Message deletion ----
   /messages/{messageId}:
     delete:
       tags: [messages]
@@ -543,6 +557,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/Error"
 
+  # ---- Group membership ----
   /conversations/{conversationId}/members:
     post:
       tags: [groups]
@@ -615,6 +630,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/Error"
 
+  # ---- Group details ----
   /conversations/{conversationId}/name:
     put:
       tags: [groups]
@@ -737,6 +753,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/Error"
 
+# ---- Components (reusable partes) ----
 components:
   securitySchemes:
     bearerAuth:
@@ -772,6 +789,8 @@ components:
         example: "m_9a"
 
   schemas:
+    # ---- Data models (schemas) ----
+    # ---- User model ----
     User:
       type: object
       description: Model representing an application user.
@@ -804,6 +823,7 @@ components:
         name: "Maria9_8"
         photoUrl: "https://c.example.com/users/maria.jpg"
 
+    # ---- Group model ----
     Group:
       type: object
       description: Model representing a conversation group.
@@ -865,6 +885,7 @@ components:
           name: "Maria9_8"
           photoUrl: "https://c.example.com/users/maria.jpg"
 
+    # ---- Conversation summary ----
     ConversationSummary:
       type: object
       description: Compact representation of a conversation in the list view.
@@ -922,6 +943,7 @@ components:
           maximum: 10000
           example: 3
 
+    # ---- Message model ----
     Message:
       type: object
       description: Message belonging to a conversation.
@@ -1028,6 +1050,7 @@ components:
         status: "read"
         reactions: []
 
+    #  ---- Reaction model ----
     Reaction:
       type: object
       description: Reaction applied to a message.
@@ -1084,6 +1107,7 @@ components:
         emoji: "❤️"
         createdAt: "2025-11-06T16:44:00Z"
 
+    # ---- Request to send text messages ----
     SendMessageRequest:
       type: object
       description: Request to send a text message.
@@ -1112,6 +1136,7 @@ components:
           maxLength: 26
           example: "m_f89"
 
+    # ---- Request to send media messages ----
     SendMediaMessageRequest:
       type: object
       description: Request for sending a multimedia message (photo or GIF).
@@ -1141,6 +1166,7 @@ components:
           maxLength: 26
           example: "m_8f9"
 
+    # ---- Error model ----
     Error:
       type: object
       description: Error model used to return a response body for 404 and 401 errors.
@@ -1153,12 +1179,13 @@ components:
       example:
         error: "Resource not found"
 
+    # ---- Standard success response ----
     SuccessMessage:
       type: object
       description: Standard success response returned when an operation ends correctly.
       properties:
         message:
-          description: Testo del messaggio di successo.
+          description: Text of the success message.
           type: string
       required: [message]
       example:
