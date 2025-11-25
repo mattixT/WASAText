@@ -43,6 +43,9 @@ type AppDatabase interface {
 	Ping() error
 
 	Login(username string) (int, error) // method for the login
+
+	SetUserName(id int, name string) error // method for updating the username
+	GetUser(id int) (User, error)          // method for recovering the User object
 }
 
 type appdbimpl struct {

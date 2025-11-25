@@ -12,6 +12,9 @@ func (rt *_router) Handler() http.Handler {
 
 	// ---- SESSION (LOGIN) ----
 	rt.router.POST("/session", rt.wrap(rt.doLogin))
+
+	rt.router.PUT("/me/name", rt.wrap(rt.setMyUserName))
+
 	// -------------------------
 	rt.router.GET("/liveness", rt.liveness)
 
