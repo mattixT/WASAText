@@ -1,3 +1,22 @@
+/*
+Questo file fornito definisce un'interfaccia custom "httpRouterHandler" che estende la firma standard degli handler http
+per inserire, come quarto parametro, un logger a cui sarà possibile accedere direttamente.
+Questo significa che quando andiamo a scrivere i nostri handlers questi dovranno avere la firma:
+
+	func genericHandler (http.ResponseWriter, *http.Request, httprouter.Params, reqcontext.RequestContext)
+
+		INVECE DI
+
+	func genericHandler (http.ResponseWriter, *http.Request, httprouter.Params)
+
+La funzione wrapper vera e propria (rt.wrap) si occupa di adattare questa firma estesa a quella standard.
+La chiamata a rt.wrap deve avvenire ogni volta che registriamo un handler su una rottta nel file
+service/api/api-handler.go. Ad esempio:
+
+	rt.router.GET("/users",			---> rt.wrap(rt.searchUsersHandler) <---)
+	rt.router.GET("/users/:userId", ---> rt.wrap(rt.getUserHandler)		<---)
+*/
+
 package api
 
 import (

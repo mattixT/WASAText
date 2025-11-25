@@ -1,3 +1,20 @@
+/*
+	UN FILE PER OGNI HANDLER
+
+	Questo file contiene un esempio di handler http che implementa l'interfaccia wrapper definita dal prof
+	nel file api-context-free.go.
+
+	Lascia intendere che anche noi dobbiamo implementare tale interfaccia e soprattutto che dobbiamo fare un
+	file diverso per ogni nostro handler. Ad esempio, avremo:
+
+		search-users.go (per operationId searchUsers)
+		get-user.go (per operationId getUser)
+		update-user.go (per operationId updateUser)
+
+	(stessa cosa avviene nel file get-hello-world.go)
+	In pratica, questi due file sono due esempi forniti e potrebbero anche essere eliminati.
+*/
+
 package api
 
 import (

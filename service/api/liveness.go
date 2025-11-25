@@ -1,8 +1,15 @@
+/*
+	Questo file definisce l'handler per l'endpoint di /liveness usato per verificare lo stato di salute del servizio.
+	Questa funzione deve, com tutti gli altri handler, essere attaccata ad un path nel file api-handler.go
+	Questo passaggio è già stato svolto dal professore.
+*/
+
 package api
 
 import (
-	"github.com/julienschmidt/httprouter"
 	"net/http"
+
+	"github.com/julienschmidt/httprouter"
 )
 
 // liveness is an HTTP handler that checks the API server status. If the server cannot serve requests (e.g., some
