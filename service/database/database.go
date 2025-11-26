@@ -44,8 +44,13 @@ type AppDatabase interface {
 
 	Login(username string) (int, error) // method for the login
 
-	SetUserName(id int, name string) error // method for updating the username
-	GetUser(id int) (User, error)          // method for recovering the User object
+	SetUserName(id int, name string) error                                              // method for updating the username
+	GetUser(id int) (User, error)                                                       // method for recovering the User object
+	ExistsUserByName(name string) (bool, error)                                         // checks if a username is already in use
+	GetUserIDByName(name string) (int, error)                                           // returns the id for a username
+	SetUserPhotoURL(id int, url string) error                                           // set photo_url for a user
+	SearchUsers(q string, limit int) ([]User, error)                                    // search users by name (case-insensitive, also with a substring)
+	ListConversations(userID int, limit int, offset int) ([]ConversationSummary, error) // list of conversations for a user
 }
 
 type appdbimpl struct {
@@ -60,16 +65,53 @@ func New(db *sql.DB) (AppDatabase, error) {
 	}
 
 	// Ensure the "users" table exists; CREATE TABLE IF NOT EXISTS is safe to run multiple times.
+	// Add photo_url column to store profile images.
 	sqlStmt := `
 	CREATE TABLE IF NOT EXISTS users (
 		id INTEGER PRIMARY KEY AUTOINCREMENT,
-		name TEXT NOT NULL UNIQUE
+		name TEXT NOT NULL UNIQUE,
+		photo_url TEXT
 	);`
 
 	_, err := db.Exec(sqlStmt)
 	if err != nil {
 		return nil, fmt.Errorf("error creating database structure: %w", err)
 	}
+
+	// Ensure the photo_url column exists for migrations from older schema versions.
+	_, _ = db.Exec("ALTER TABLE users ADD COLUMN photo_url TEXT;")
+
+	// Conversations and messages schema
+	sqlConv := `
+	CREATE TABLE IF NOT EXISTS conversations (
+		id TEXT PRIMARY KEY,
+		kind TEXT,
+		title TEXT,
+		photo_url TEXT,
+		last_message_at DATETIME,
+		last_snippet TEXT
+	);`
+	_, _ = db.Exec(sqlConv)
+
+	// Conversation members schema
+	sqlMembers := `
+	CREATE TABLE IF NOT EXISTS conversation_members (
+		conversation_id TEXT,
+		user_id INTEGER
+	);`
+	_, _ = db.Exec(sqlMembers)
+
+	// Messages schema
+	sqlMsgs := `
+	CREATE TABLE IF NOT EXISTS messages (
+		id TEXT PRIMARY KEY,
+		conversation_id TEXT,
+		sender_id INTEGER,
+		text TEXT,
+		media_url TEXT,
+		sent_at DATETIME
+	);`
+	_, _ = db.Exec(sqlMsgs)
 
 	return &appdbimpl{
 		c: db,

@@ -33,3 +33,73 @@ func (db *appdbimpl) GetUser(id int) (User, error) {
 
 	return u, nil
 }
+
+// ExistsUserByName returns true if a user with the provided name exists in the DB
+func (db *appdbimpl) ExistsUserByName(name string) (bool, error) {
+	var id int
+	err := db.c.QueryRow("SELECT id FROM users WHERE name = ?", name).Scan(&id)
+	if err != nil {
+		if err == sql.ErrNoRows {
+			return false, nil
+		}
+		return false, err
+	}
+	return true, nil
+}
+
+// GetUserIDByName returns the internal integer id for a given username
+// If the user does not exist, it returns sql.ErrNoRows
+func (db *appdbimpl) GetUserIDByName(name string) (int, error) {
+	var id int
+	err := db.c.QueryRow("SELECT id FROM users WHERE name = ?", name).Scan(&id)
+	if err != nil {
+		return 0, err
+	}
+	return id, nil
+}
+
+// SetUserPhotoURL updates the photo_url field for the given user id
+func (db *appdbimpl) SetUserPhotoURL(id int, url string) error {
+	_, err := db.c.Exec("UPDATE users SET photo_url = ? WHERE id = ?", url, id)
+	return err
+}
+
+// SearchUsers returns a list of users whose name contains q (case-insensitive). Limit caps results
+func (db *appdbimpl) SearchUsers(q string, limit int) ([]User, error) {
+	if limit <= 0 {
+		limit = 0
+	}
+	if limit > 150 {
+		limit = 150
+	}
+
+	// Use LIKE for substring match, with wildcards
+	pattern := "%" + q + "%"
+	rows, err := db.c.Query("SELECT id, name, photo_url FROM users WHERE name LIKE ? LIMIT ?", pattern, limit)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	var res []User    // array of users resulting after the research
+	for rows.Next() { // iterate over the results
+		var id int
+		var name string
+		var photo sql.NullString
+		if err := rows.Scan(&id, &name, &photo); err != nil {
+			return nil, err
+		}
+		u := User{
+			UserId: fmt.Sprintf("u_%d", id),
+			Name:   name,
+		}
+		if photo.Valid {
+			u.PhotoUrl = photo.String
+		}
+		res = append(res, u) // add the user to the array of users that is beaing composed
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return res, nil // return the array of users
+}

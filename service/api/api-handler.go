@@ -13,8 +13,11 @@ func (rt *_router) Handler() http.Handler {
 	// ---- SESSION (LOGIN) ----
 	rt.router.POST("/session", rt.wrap(rt.doLogin))
 
+	// ---- PROTECTED ROUTES ----
 	rt.router.PUT("/me/name", rt.wrap(rt.setMyUserName))
-
+	rt.router.PUT("/me/photo", rt.wrap(rt.setMyPhoto))
+	rt.router.GET("/users", rt.wrap(rt.searchUsers))
+	rt.router.GET("/conversations", rt.wrap(rt.getMyConversations))
 	// -------------------------
 	rt.router.GET("/liveness", rt.liveness)
 
