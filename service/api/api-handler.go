@@ -18,6 +18,7 @@ func (rt *_router) Handler() http.Handler {
 	rt.router.PUT("/me/photo", rt.wrap(rt.setMyPhoto))
 	rt.router.GET("/users", rt.wrap(rt.searchUsers))
 	rt.router.GET("/conversations", rt.wrap(rt.getMyConversations))
+	rt.router.GET("/conversations/:conversationId", rt.wrap(rt.getConversation))
 	// -------------------------
 	rt.router.GET("/liveness", rt.liveness)
 

@@ -34,6 +34,7 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"time"
 )
 
 // AppDatabase is the high level interface for the DB
@@ -51,6 +52,7 @@ type AppDatabase interface {
 	SetUserPhotoURL(id int, url string) error                                           // set photo_url for a user
 	SearchUsers(q string, limit int) ([]User, error)                                    // search users by name (case-insensitive, also with a substring)
 	ListConversations(userID int, limit int, offset int) ([]ConversationSummary, error) // list of conversations for a user
+	ListMessages(conversationID string, userID int, limit int, before *time.Time) ([]Message, error)
 }
 
 type appdbimpl struct {
