@@ -1,0 +1,189 @@
+package api
+
+import (
+	"database/sql"
+	"encoding/json"
+	"fmt"
+	"io"
+	"net/http"
+	"os"
+	"path/filepath"
+	"regexp"
+	"strconv"
+	"strings"
+	"time"
+
+	"github.com/julienschmidt/httprouter"
+	"github.com/mattixT/WASAText/service/api/reqcontext"
+)
+
+// sendMessage handles POST /conversations/:conversationId/messages for sending messages
+func (rt *_router) sendMessage(w http.ResponseWriter, r *http.Request, ps httprouter.Params, ctx reqcontext.RequestContext) {
+	// authentication
+	authHeader := r.Header.Get("Authorization")
+	if !strings.HasPrefix(authHeader, "Bearer ") {
+		w.WriteHeader(http.StatusUnauthorized)
+		return
+	}
+	tokenString := strings.TrimPrefix(authHeader, "Bearer ")
+	userID, err := strconv.Atoi(tokenString)
+	if err != nil || userID <= 0 {
+		w.WriteHeader(http.StatusUnauthorized)
+		return
+	}
+
+	// read conversation id from the path
+	convID := ps.ByName("conversationId")
+	if convID == "" {
+		w.WriteHeader(http.StatusBadRequest) // missing conversation ID
+		return
+	}
+
+	// check content-type if multipart/form-data or application/json
+	ct := strings.ToLower(r.Header.Get("Content-Type"))
+	if strings.HasPrefix(ct, "multipart/form-data") {
+		// binary file (media)
+		const maxMemory = 8 << 20 // 8MB
+		if err := r.ParseMultipartForm(maxMemory); err != nil {
+			ctx.Logger.WithError(err).Warning("ParseMultipartForm failed")
+			http.Error(w, "Bad Request", http.StatusBadRequest)
+			return
+		}
+
+		kind := r.FormValue("kind")
+		// "photo" and "gif" are the only two accepted formats
+		if kind != "photo" && kind != "gif" { 
+			http.Error(w, "kind must be 'photo' or 'gif'", http.StatusBadRequest)
+			return
+		}
+
+		// optional replyToMessageId
+		replyToMessageID := r.FormValue("replyToMessageId")
+
+		// extract the file from the form
+		file, fh, err := r.FormFile("file")
+		if err != nil {
+			ctx.Logger.WithError(err).Warning("missing file field in multipart form")
+			http.Error(w, "file is required", http.StatusBadRequest)
+			return
+		}
+		defer file.Close()
+
+		// size limit 5MB, fh is filehandler of the uploaded file
+		if fh.Size > 5*1024*1024 {
+			http.Error(w, "file too large", http.StatusBadRequest)
+			return
+		}
+
+		// validate the entire file is a supported image
+		validImage := regexp.MustCompile(`^image/(jpg|png|gif)$`)
+		if !validImage.MatchString(contentType) {
+			http.Error(w, "unsupported file type", http.StatusBadRequest)
+			return
+		}
+
+		// upload directory
+		uploadDir := "public/uploads/messages"
+		if err := os.MkdirAll(uploadDir, 0o755); err != nil {
+			ctx.Logger.WithError(err).Error("creating upload dir")
+			http.Error(w, "Internal Server Error", http.StatusInternalServerError)
+			return
+		}
+
+		// extension
+		ext := filepath.Ext(fh.Filename)
+		if ext == "" {
+			switch contentType {
+			case "image/jpeg":
+				ext = ".jpg"
+			case "image/png":
+				ext = ".png"
+			case "image/gif":
+				ext = ".gif"
+			default:
+				ext = ".img"
+			}
+		}
+
+		// filename: include conv and user
+		fname := fmt.Sprintf("c_%s_u_%d_%d%s", convID, userID, time.Now().UnixNano(), ext)
+		path := filepath.Join(uploadDir, fname)
+
+		// create the file on disk
+		out, err := os.Create(path)
+		if err != nil {
+			ctx.Logger.WithError(err).Error("creating upload file")
+			http.Error(w, "Internal Server Error", http.StatusInternalServerError)
+			return
+		}
+		defer out.Close()
+
+		if _, err := io.Copy(out, file); err != nil {
+			ctx.Logger.WithError(err).Error("saving uploaded file")
+			http.Error(w, "Internal Server Error", http.StatusInternalServerError)
+			return
+		}
+
+		// url for public access
+		mediaURL := "/public/uploads/messages/" + fname
+
+		// insert the media message in the DB
+		msg, err := rt.db.CreateMediaMessage(convID, userID, mediaURL, kind, replyToMessageID)
+		if err != nil {
+			if err == sql.ErrNoRows {
+				http.Error(w, "Conversation not found or access denied", http.StatusNotFound)
+				return
+			}
+			ctx.Logger.WithError(err).Error("sendMessage(media): db error")
+			w.WriteHeader(http.StatusInternalServerError)
+			return
+		}
+
+		// response with created message
+		w.Header().Set("Content-Type", "application/json")
+		w.WriteHeader(http.StatusCreated)
+		_ = json.NewEncoder(w).Encode(msg)
+		return
+	}
+
+	// text message (JSON), not media
+	// struct with expected fields
+	var body struct {
+		Kind    string `json:"kind"`
+		Text    string `json:"text"`
+		ReplyTo string `json:"replyToMessageId"`
+	}
+
+	// populate the struct
+	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+		http.Error(w, "Invalid JSON", http.StatusBadRequest)
+		return
+	}
+
+	// validate the kind of the message and the content
+	if body.Kind != "text" {
+		http.Error(w, "Only kind='text' supported for JSON", http.StatusBadRequest)
+		return
+	}
+	if strings.TrimSpace(body.Text) == "" {
+		http.Error(w, "Text cannot be empty", http.StatusBadRequest)
+		return
+	}
+
+	// insert the text message in the DB
+	msg, err := rt.db.CreateMessage(convID, userID, body.Text, body.ReplyTo)
+	if err != nil {
+		if err == sql.ErrNoRows {
+			http.Error(w, "Conversation not found or access denied", http.StatusNotFound)
+			return
+		}
+		ctx.Logger.WithError(err).Error("sendMessage(text): db error")
+		w.WriteHeader(http.StatusInternalServerError)
+		return
+	}
+
+	// response with created message
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(http.StatusCreated)
+	_ = json.NewEncoder(w).Encode(msg)
+}

@@ -45,14 +45,16 @@ type AppDatabase interface {
 
 	Login(username string) (int, error) // method for the login
 
-	SetUserName(id int, name string) error                                              // method for updating the username
-	GetUser(id int) (User, error)                                                       // method for recovering the User object
-	ExistsUserByName(name string) (bool, error)                                         // checks if a username is already in use
+	SetUserName(id int, name string) error    	  // method to set username
+	GetUser(id int) (User, error)                 // method to get a user by id
+	ExistsUserByName(name string) (bool, error)   // method to check if a username is already in use
 	GetUserIDByName(name string) (int, error)                                           // returns the id for a username
 	SetUserPhotoURL(id int, url string) error                                           // set photo_url for a user
 	SearchUsers(q string, limit int) ([]User, error)                                    // search users by name (case-insensitive, also with a substring)
 	ListConversations(userID int, limit int, offset int) ([]ConversationSummary, error) // list of conversations for a user
-	ListMessages(conversationID string, userID int, limit int, before *time.Time) ([]Message, error)
+	ListMessages(conversationID string, userID int, limit int, before *time.Time) ([]Message, error) // list of messages in a conversation
+	CreateMessage(conversationID string, senderID int, text string, replyToMessageID string) (Message, error)                // create a text message in a conversation
+	CreateMediaMessage(conversationID string, senderID int, mediaURL string, kind string, replyToMessageID string) (Message, error) // create a media message in a conversation
 }
 
 type appdbimpl struct {
@@ -66,8 +68,7 @@ func New(db *sql.DB) (AppDatabase, error) {
 		return nil, errors.New("database is required when building a AppDatabase")
 	}
 
-	// Ensure the "users" table exists; CREATE TABLE IF NOT EXISTS is safe to run multiple times.
-	// Add photo_url column to store profile images.
+	// ensure the "users" table exists
 	sqlStmt := `
 	CREATE TABLE IF NOT EXISTS users (
 		id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -80,10 +81,10 @@ func New(db *sql.DB) (AppDatabase, error) {
 		return nil, fmt.Errorf("error creating database structure: %w", err)
 	}
 
-	// Ensure the photo_url column exists for migrations from older schema versions.
+	// ensure the photo_url column exists 
 	_, _ = db.Exec("ALTER TABLE users ADD COLUMN photo_url TEXT;")
 
-	// Conversations and messages schema
+	//  ensure the "conversations" and "messages" tables exist
 	sqlConv := `
 	CREATE TABLE IF NOT EXISTS conversations (
 		id TEXT PRIMARY KEY,
@@ -95,7 +96,7 @@ func New(db *sql.DB) (AppDatabase, error) {
 	);`
 	_, _ = db.Exec(sqlConv)
 
-	// Conversation members schema
+	// conversation members schema
 	sqlMembers := `
 	CREATE TABLE IF NOT EXISTS conversation_members (
 		conversation_id TEXT,
@@ -103,7 +104,7 @@ func New(db *sql.DB) (AppDatabase, error) {
 	);`
 	_, _ = db.Exec(sqlMembers)
 
-	// Messages schema
+	// messages schema
 	sqlMsgs := `
 	CREATE TABLE IF NOT EXISTS messages (
 		id TEXT PRIMARY KEY,
@@ -111,9 +112,15 @@ func New(db *sql.DB) (AppDatabase, error) {
 		sender_id INTEGER,
 		text TEXT,
 		media_url TEXT,
-		sent_at DATETIME
+		sent_at DATETIME,
+		reply_to_message_id TEXT,
+		forwarded_from_message_id TEXT
 	);`
 	_, _ = db.Exec(sqlMsgs)
+
+	// add new columns if they don't exist (not required fields)
+	_, _ = db.Exec("ALTER TABLE messages ADD COLUMN reply_to_message_id TEXT;")
+	_, _ = db.Exec("ALTER TABLE messages ADD COLUMN forwarded_from_message_id TEXT;")
 
 	return &appdbimpl{
 		c: db,

@@ -26,7 +26,7 @@ func (db *appdbimpl) GetUser(id int) (User, error) {
 		return u, err
 	}
 
-	// If there is the photo, it is assigned to the Url
+	// if there is the photo, it is assigned to the Url
 	if photoUrl.Valid {
 		u.PhotoUrl = photoUrl.String
 	}
@@ -48,7 +48,6 @@ func (db *appdbimpl) ExistsUserByName(name string) (bool, error) {
 }
 
 // GetUserIDByName returns the internal integer id for a given username
-// If the user does not exist, it returns sql.ErrNoRows
 func (db *appdbimpl) GetUserIDByName(name string) (int, error) {
 	var id int
 	err := db.c.QueryRow("SELECT id FROM users WHERE name = ?", name).Scan(&id)
@@ -64,8 +63,9 @@ func (db *appdbimpl) SetUserPhotoURL(id int, url string) error {
 	return err
 }
 
-// SearchUsers returns a list of users whose name contains q (case-insensitive). Limit caps results
+// SearchUsers returns a list of users whose name contains q substring (case-insensitive).
 func (db *appdbimpl) SearchUsers(q string, limit int) ([]User, error) {
+	// check limit in the number of results
 	if limit <= 0 {
 		limit = 0
 	}
@@ -73,7 +73,7 @@ func (db *appdbimpl) SearchUsers(q string, limit int) ([]User, error) {
 		limit = 150
 	}
 
-	// Use LIKE for substring match, with wildcards
+	// use LIKE for substring match
 	pattern := "%" + q + "%"
 	rows, err := db.c.Query("SELECT id, name, photo_url FROM users WHERE name LIKE ? LIMIT ?", pattern, limit)
 	if err != nil {
@@ -82,7 +82,7 @@ func (db *appdbimpl) SearchUsers(q string, limit int) ([]User, error) {
 	defer rows.Close()
 
 	var res []User    // array of users resulting after the research
-	for rows.Next() { // iterate over the results
+	for rows.Next() { // iterate over the result of the query
 		var id int
 		var name string
 		var photo sql.NullString

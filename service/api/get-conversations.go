@@ -48,7 +48,7 @@ func (rt *_router) getMyConversations(w http.ResponseWriter, r *http.Request, ps
 		}
 	}
 
-	// Fetch conversations from the database
+	// fetch conversations from the database
 	convs, err := rt.db.ListConversations(userID, pageSize, offset)
 	if err != nil {
 		ctx.Logger.WithError(err).Error("getMyConversations: db error")
@@ -56,7 +56,7 @@ func (rt *_router) getMyConversations(w http.ResponseWriter, r *http.Request, ps
 		return
 	}
 
-	// Response
+	// response
 	resp := map[string]interface{}{"conversations": convs}
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(http.StatusOK)

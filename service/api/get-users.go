@@ -25,21 +25,21 @@ func (rt *_router) searchUsers(w http.ResponseWriter, r *http.Request, ps httpro
 		return
 	}
 
-	// Get query param
+	// get query param
 	q := r.URL.Query().Get("q")
 	if q == "" {
 		w.WriteHeader(http.StatusBadRequest)
 		return
 	}
 
-	// Validate according to API: alphanumeric, underscores, 1-32 chars
+	// validate according to API: alphanumeric, underscores, 1-32 chars
 	validQ := regexp.MustCompile(`^[A-Za-z0-9_]{1,32}$`)
 	if !validQ.MatchString(q) {
 		w.WriteHeader(http.StatusBadRequest)
 		return
 	}
 
-	// Optional limit param
+	// optional limit param
 	limit := 0
 	if l := r.URL.Query().Get("limit"); l != "" {
 		if lv, err := strconv.Atoi(l); err == nil {
@@ -47,7 +47,7 @@ func (rt *_router) searchUsers(w http.ResponseWriter, r *http.Request, ps httpro
 		}
 	}
 
-	// Search users in the database
+	// search users in the database
 	users, err := rt.db.SearchUsers(q, limit)
 	if err != nil {
 		ctx.Logger.WithError(err).Error("searchUsers: db error")
@@ -55,7 +55,7 @@ func (rt *_router) searchUsers(w http.ResponseWriter, r *http.Request, ps httpro
 		return
 	}
 
-	// Response
+	// response
 	resp := map[string]interface{}{"users": users}
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(http.StatusOK)

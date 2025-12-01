@@ -9,11 +9,11 @@ import (
 // Login searches the user. If it doesn't exist, it will be created. The id is returned.
 func (db *appdbimpl) Login(username string) (int, error) {
 	var id int
-	// Control if the user already exists
+	// control if the user already exists
 	err := db.c.QueryRow("SELECT id FROM users WHERE name = ?", username).Scan(&id)
 
 	if errors.Is(err, sql.ErrNoRows) {
-		// The user does not exist
+		// if the user does not exist
 		res, err := db.c.Exec("INSERT INTO users (name) VALUES (?)", username)
 		if err != nil {
 			return 0, fmt.Errorf("errore creazione utente: %w", err)
@@ -26,7 +26,7 @@ func (db *appdbimpl) Login(username string) (int, error) {
 		return int(lastID), nil
 
 	} else if err != nil {
-		// Generic error
+		// generic error
 		return 0, err
 	}
 

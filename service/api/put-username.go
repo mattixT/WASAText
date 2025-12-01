@@ -15,8 +15,7 @@ import (
 
 // setMyUserName manages PUT /me/name
 func (rt *_router) setMyUserName(w http.ResponseWriter, r *http.Request, ps httprouter.Params, ctx reqcontext.RequestContext) {
-	// autentication
-	// Get user Id from the token
+	// authentication
 	authHeader := r.Header.Get("Authorization")
 	if !strings.HasPrefix(authHeader, "Bearer ") {
 		w.WriteHeader(http.StatusUnauthorized)
@@ -29,28 +28,29 @@ func (rt *_router) setMyUserName(w http.ResponseWriter, r *http.Request, ps http
 		return
 	}
 
-	// Body parsing
+	// body parsing
 	type SetNameReq struct {
 		Name string `json:"name"`
 	}
-	// Decode request body
+
+	// decode request body
 	var req SetNameReq
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		w.WriteHeader(http.StatusBadRequest)
 		return
 	}
 
-	// Validation
+	// validation
 	validName := regexp.MustCompile(`^[A-Za-z0-9_]{3,16}$`)
 	if !validName.MatchString(req.Name) {
 		w.WriteHeader(http.StatusBadRequest)
 		return
 	}
 
-	// Check if the requested username is already in use by another user.
+	// check if the requested username is already in use by another user.
 	if idOwner, err := rt.db.GetUserIDByName(req.Name); err == nil {
 		if idOwner != userID {
-			// Name belongs to someone else
+			// name belongs to someone else
 			http.Error(w, "Username already in use", http.StatusConflict)
 			return
 		}
@@ -60,10 +60,9 @@ func (rt *_router) setMyUserName(w http.ResponseWriter, r *http.Request, ps http
 			http.Error(w, "Internal Server Error", http.StatusInternalServerError)
 			return
 		}
-		// err == sql.ErrNoRows -> no existing user with that name, proceed
 	}
 
-	// Update DB
+	// update DB with new name
 	err = rt.db.SetUserName(userID, req.Name)
 	if err != nil {
 		if strings.Contains(err.Error(), "UNIQUE") || strings.Contains(err.Error(), "constraint") {
@@ -75,10 +74,10 @@ func (rt *_router) setMyUserName(w http.ResponseWriter, r *http.Request, ps http
 		return
 	}
 
-	// Get updated user
+	// set updated user
 	user, err := rt.db.GetUser(userID)
 	if err != nil {
-		// If the user was not found, return 404 Not Found.
+		// user not found, impossible to change username
 		if errors.Is(err, sql.ErrNoRows) {
 			http.Error(w, "User not found", http.StatusNotFound)
 			return
@@ -89,7 +88,7 @@ func (rt *_router) setMyUserName(w http.ResponseWriter, r *http.Request, ps http
 		return
 	}
 
-	// Response
+	// response
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(http.StatusOK)
 	json.NewEncoder(w).Encode(user)

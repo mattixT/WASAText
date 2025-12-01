@@ -14,7 +14,7 @@ import (
 
 // getConversation handles GET /conversations/:conversationId
 func (rt *_router) getConversation(w http.ResponseWriter, r *http.Request, ps httprouter.Params, ctx reqcontext.RequestContext) {
-	// Auth
+	// authentication
 	authHeader := r.Header.Get("Authorization")
 	if !strings.HasPrefix(authHeader, "Bearer ") {
 		w.WriteHeader(http.StatusUnauthorized)
@@ -27,13 +27,14 @@ func (rt *_router) getConversation(w http.ResponseWriter, r *http.Request, ps ht
 		return
 	}
 
+	// get conversation ID from path
 	convID := ps.ByName("conversationId")
 	if convID == "" {
 		w.WriteHeader(http.StatusBadRequest)
 		return
 	}
 
-	// Limit
+	// limit the number of messages returned
 	limit := 50
 	if l := r.URL.Query().Get("limit"); l != "" {
 		if lv, err := strconv.Atoi(l); err == nil {
@@ -43,11 +44,11 @@ func (rt *_router) getConversation(w http.ResponseWriter, r *http.Request, ps ht
 	if limit < 1 {
 		limit = 1
 	}
-	if limit > 200 {
+	else if limit > 200 {
 		limit = 200
 	}
 
-	// before param (RFC3339)
+	// before param (optional)
 	var beforePtr *time.Time
 	if b := r.URL.Query().Get("before"); b != "" {
 		if t, err := time.Parse(time.RFC3339, b); err == nil {
@@ -58,6 +59,7 @@ func (rt *_router) getConversation(w http.ResponseWriter, r *http.Request, ps ht
 		}
 	}
 
+	// fetch messages from the database
 	msgs, err := rt.db.ListMessages(convID, userID, limit, beforePtr)
 	if err != nil {
 		if err == sql.ErrNoRows {
@@ -69,6 +71,7 @@ func (rt *_router) getConversation(w http.ResponseWriter, r *http.Request, ps ht
 		return
 	}
 
+	// response
 	resp := map[string]interface{}{"messages": msgs}
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(http.StatusOK)

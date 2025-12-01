@@ -18,7 +18,7 @@ func (db *appdbimpl) ListConversations(userID int, limit int, offset int) ([]Con
 		offset = 0
 	}
 
-	// Query to get conversations for the user
+	// query to get conversations for the user
 	query := `SELECT c.id, c.kind, c.title, c.photo_url, c.last_message_at, c.last_snippet
 	FROM conversations c
 	JOIN conversation_members m ON m.conversation_id = c.id
@@ -26,7 +26,7 @@ func (db *appdbimpl) ListConversations(userID int, limit int, offset int) ([]Con
 	ORDER BY c.last_message_at DESC
 	LIMIT ? OFFSET ?`
 
-	// Execute the query
+	// execute the query
 	rows, err := db.c.Query(query, userID, limit, offset)
 	if err != nil {
 		return nil, err

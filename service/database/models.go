@@ -4,7 +4,7 @@ import (
 	"time"
 )
 
-// translation of the components/schemas
+// translation of the components/schemas into Go structs
 // ---- User Model ----
 type User struct {
 	UserId   string `json:"id"`
