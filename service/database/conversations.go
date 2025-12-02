@@ -2,8 +2,15 @@ package database
 
 import (
 	"database/sql"
+	"errors"
 	"fmt"
 	"time"
+)
+
+// Conversation kind constants to avoid repeating string literals
+const (
+	ConversationKindDirect = "direct"
+	ConversationKindGroup  = "group"
 )
 
 // ListConversations returns conversation summaries for the given user, ordered by last_message_at desc.
@@ -99,7 +106,7 @@ func (db *appdbimpl) CreateDirectConversation(userID1 int, userID2 int) (string,
 		// conversation already exists
 		return existingConvID, nil
 	}
-	if err != sql.ErrNoRows {
+	if !errors.Is(err, sql.ErrNoRows) {
 		// unexpected error
 		return "", err
 	}
@@ -108,7 +115,7 @@ func (db *appdbimpl) CreateDirectConversation(userID1 int, userID2 int) (string,
 	var exists int
 	err = db.c.QueryRow("SELECT 1 FROM users WHERE id = ?", userID2).Scan(&exists)
 	if err != nil {
-		if err == sql.ErrNoRows {
+		if errors.Is(err, sql.ErrNoRows) {
 			return "", sql.ErrNoRows // target user not found
 		}
 		return "", err
@@ -121,13 +128,13 @@ func (db *appdbimpl) CreateDirectConversation(userID1 int, userID2 int) (string,
 	if err != nil {
 		return "", err
 	}
-	defer tx.Rollback()
+	defer func() { _ = tx.Rollback() }()
 
 	// insert conversation
 	_, err = tx.Exec(`
 		INSERT INTO conversations (id, kind, title, last_message_at, last_snippet)
-		VALUES (?, 'direct', '', datetime('now'), '')
-	`, convID)
+		VALUES (?, ?, '', datetime('now'), '')
+	`, convID, ConversationKindDirect)
 	if err != nil {
 		return "", err
 	}
@@ -157,13 +164,13 @@ func (db *appdbimpl) CreateGroupConversation(creatorID int, groupName string, me
 	if err != nil {
 		return "", err
 	}
-	defer tx.Rollback()
+	defer func() { _ = tx.Rollback() }()
 
 	// insert conversation
 	_, err = tx.Exec(`
 		INSERT INTO conversations (id, kind, title, last_message_at, last_snippet)
-		VALUES (?, 'group', ?, datetime('now'), '')
-	`, convID, groupName)
+		VALUES (?, ?, ?, datetime('now'), '')
+	`, convID, ConversationKindGroup, groupName)
 	if err != nil {
 		return "", err
 	}
@@ -184,7 +191,7 @@ func (db *appdbimpl) CreateGroupConversation(creatorID int, groupName string, me
 			var exists int
 			err = tx.QueryRow("SELECT 1 FROM users WHERE id = ?", memberID).Scan(&exists)
 			if err != nil {
-				if err == sql.ErrNoRows {
+				if errors.Is(err, sql.ErrNoRows) {
 					continue // skip non-existent users
 				}
 				return "", err
@@ -217,7 +224,7 @@ func (db *appdbimpl) LeaveGroup(conversationID string, userID int) error {
 		}
 		return err
 	}
-	if kind != "group" {
+	if kind != ConversationKindGroup {
 		return sql.ErrNoRows
 	}
 	// ensure membership exists
@@ -243,7 +250,7 @@ func (db *appdbimpl) AddMembersToGroup(conversationID string, actorID int, usern
 		}
 		return err
 	}
-	if kind != "group" {
+	if kind != ConversationKindGroup {
 		return sql.ErrNoRows
 	}
 
@@ -260,7 +267,7 @@ func (db *appdbimpl) AddMembersToGroup(conversationID string, actorID int, usern
 	if err != nil {
 		return err
 	}
-	defer tx.Rollback()
+	defer func() { _ = tx.Rollback() }()
 
 	for _, uname := range usernames {
 		// resolve username to id
@@ -278,7 +285,7 @@ func (db *appdbimpl) AddMembersToGroup(conversationID string, actorID int, usern
 		if err == nil {
 			continue
 		}
-		if err != sql.ErrNoRows {
+		if !errors.Is(err, sql.ErrNoRows) {
 			return err
 		}
 		if _, err := tx.Exec("INSERT INTO conversation_members(conversation_id, user_id) VALUES(?,?)", conversationID, uid); err != nil {
@@ -299,7 +306,7 @@ func (db *appdbimpl) SetGroupName(conversationID string, actorID int, name strin
 		}
 		return err
 	}
-	if kind != "group" {
+	if kind != ConversationKindGroup {
 		return sql.ErrNoRows
 	}
 
@@ -327,7 +334,7 @@ func (db *appdbimpl) SetGroupPhotoURL(conversationID string, actorID int, url st
 		}
 		return err
 	}
-	if kind != "group" {
+	if kind != ConversationKindGroup {
 		return sql.ErrNoRows
 	}
 
@@ -356,7 +363,7 @@ func (db *appdbimpl) GetGroup(conversationID string, actorID int) (Group, error)
 		}
 		return Group{}, err
 	}
-	if kind != "group" {
+	if kind != ConversationKindGroup {
 		return Group{}, sql.ErrNoRows
 	}
 

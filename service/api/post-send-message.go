@@ -3,6 +3,7 @@ package api
 import (
 	"database/sql"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -14,6 +15,18 @@ import (
 
 	"github.com/julienschmidt/httprouter"
 	"github.com/mattixT/WASAText/service/api/reqcontext"
+)
+
+// common media content types and file extensions
+const (
+	ContentTypeJPEG = "image/jpeg"
+	ContentTypePNG  = "image/png"
+	ContentTypeGIF  = "image/gif"
+
+	ExtJPG = ".jpg"
+	ExtPNG = ".png"
+	ExtGIF = ".gif"
+	ExtIMG = ".img"
 )
 
 // sendMessage handles POST /conversations/:conversationId/messages for sending messages
@@ -38,7 +51,7 @@ func (rt *_router) sendMessage(w http.ResponseWriter, r *http.Request, ps httpro
 
 		kind := r.FormValue("kind")
 		// "photo" and "gif" are the only two accepted formats
-		if kind != "photo" && kind != "gif" { 
+		if kind != "photo" && kind != "gif" {
 			http.Error(w, "kind must be 'photo' or 'gif'", http.StatusBadRequest)
 			return
 		}
@@ -83,14 +96,14 @@ func (rt *_router) sendMessage(w http.ResponseWriter, r *http.Request, ps httpro
 		ext := filepath.Ext(fh.Filename)
 		if ext == "" {
 			switch contentType {
-			case "image/jpeg":
-				ext = ".jpg"
-			case "image/png":
-				ext = ".png"
-			case "image/gif":
-				ext = ".gif"
+			case ContentTypeJPEG:
+				ext = ExtJPG
+			case ContentTypePNG:
+				ext = ExtPNG
+			case ContentTypeGIF:
+				ext = ExtGIF
 			default:
-				ext = ".img"
+				ext = ExtIMG
 			}
 		}
 
@@ -119,7 +132,7 @@ func (rt *_router) sendMessage(w http.ResponseWriter, r *http.Request, ps httpro
 		// insert the media message in the DB
 		msg, err := rt.db.CreateMediaMessage(convID, GetUserID(r), mediaURL, kind, replyToMessageID)
 		if err != nil {
-			if err == sql.ErrNoRows {
+			if errors.Is(err, sql.ErrNoRows) {
 				http.Error(w, "Conversation not found or access denied", http.StatusNotFound)
 				return
 			}
@@ -162,7 +175,7 @@ func (rt *_router) sendMessage(w http.ResponseWriter, r *http.Request, ps httpro
 	// insert the text message in the DB
 	msg, err := rt.db.CreateMessage(convID, GetUserID(r), body.Text, body.ReplyTo)
 	if err != nil {
-		if err == sql.ErrNoRows {
+		if errors.Is(err, sql.ErrNoRows) {
 			http.Error(w, "Conversation not found or access denied", http.StatusNotFound)
 			return
 		}

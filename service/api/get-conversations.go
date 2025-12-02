@@ -46,5 +46,7 @@ func (rt *_router) getMyConversations(w http.ResponseWriter, r *http.Request, ps
 	resp := map[string]interface{}{"conversations": convs}
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(http.StatusOK)
-	json.NewEncoder(w).Encode(resp)
+	if err := json.NewEncoder(w).Encode(resp); err != nil {
+		ctx.Logger.WithError(err).Error("getMyConversations: write response error")
+	}
 }

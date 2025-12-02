@@ -45,7 +45,11 @@ func (rt *_router) setMyPhoto(w http.ResponseWriter, r *http.Request, ps httprou
 	contentType := http.DetectContentType(buf[:n])
 	// Reset reader to start
 	if seeker, ok := file.(io.ReadSeeker); ok {
-		seeker.Seek(0, io.SeekStart)
+		if _, err := seeker.Seek(0, io.SeekStart); err != nil {
+			ctx.Logger.WithError(err).Error("failed to seek to start after content sniff")
+			http.Error(w, "Internal Server Error", http.StatusInternalServerError)
+			return
+		}
 	} else {
 	}
 
@@ -98,7 +102,7 @@ func (rt *_router) setMyPhoto(w http.ResponseWriter, r *http.Request, ps httprou
 		return
 	}
 
-	// build URL for stored file (served by static web server). 
+	// build url for stored file (served by static web server).
 	photoURL := "/public/uploads/users/" + fname
 
 	// try to persist in DB
@@ -111,5 +115,7 @@ func (rt *_router) setMyPhoto(w http.ResponseWriter, r *http.Request, ps httprou
 	// success response
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(http.StatusOK)
-	json.NewEncoder(w).Encode(map[string]string{"message": "Profile picture successfully set or updated", "photoUrl": photoURL})
+	if err := json.NewEncoder(w).Encode(map[string]string{"message": "Profile picture successfully set or updated", "photoUrl": photoURL}); err != nil {
+		ctx.Logger.WithError(err).Error("setMyPhoto: write response error")
+	}
 }

@@ -3,6 +3,7 @@ package api
 import (
 	"database/sql"
 	"encoding/json"
+	"errors"
 	"net/http"
 	"strconv"
 	"time"
@@ -47,7 +48,7 @@ func (rt *_router) getConversation(w http.ResponseWriter, r *http.Request, ps ht
 	// fetch messages from the database
 	msgs, err := rt.db.ListMessages(convID, GetUserID(r), limit, beforePtr)
 	if err != nil {
-		if err == sql.ErrNoRows {
+		if errors.Is(err, sql.ErrNoRows) {
 			http.Error(w, "Conversation not found or access denied", http.StatusNotFound)
 			return
 		}

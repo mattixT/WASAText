@@ -2,6 +2,7 @@ package api
 
 import (
 	"database/sql"
+	"errors"
 	"net/http"
 	"regexp"
 
@@ -25,7 +26,7 @@ func (rt *_router) deleteMessage(w http.ResponseWriter, r *http.Request, ps http
 	}
 
 	if err := rt.db.DeleteMessage(messageID, GetUserID(r)); err != nil {
-		if err == sql.ErrNoRows {
+		if errors.Is(err, sql.ErrNoRows) {
 			http.Error(w, "Message not found or not owned by the user", http.StatusNotFound)
 			return
 		}

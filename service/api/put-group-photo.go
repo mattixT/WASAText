@@ -49,7 +49,11 @@ func (rt *_router) setGroupPhoto(w http.ResponseWriter, r *http.Request, ps http
 	n, _ := file.Read(buf)
 	contentType := http.DetectContentType(buf[:n])
 	if seeker, ok := file.(io.ReadSeeker); ok {
-		seeker.Seek(0, io.SeekStart)
+		if _, err := seeker.Seek(0, io.SeekStart); err != nil {
+			ctx.Logger.WithError(err).Error("failed to seek to start after content sniff")
+			http.Error(w, "Internal Server Error", http.StatusInternalServerError)
+			return
+		}
 	}
 
 	// accept common image types

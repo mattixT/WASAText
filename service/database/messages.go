@@ -2,8 +2,15 @@ package database
 
 import (
 	"database/sql"
+	"errors"
 	"fmt"
 	"time"
+)
+
+const (
+	// message kinds used across message operations
+	MessageKindPhoto = "photo"
+	MessageKindText  = "text"
 )
 
 // ListMessages returns the messages for a conversation if the given user is a member.
@@ -14,7 +21,7 @@ func (db *appdbimpl) ListMessages(conversationID string, userID int, limit int, 
 	var exists int
 	err := db.c.QueryRow("SELECT 1 FROM conversation_members WHERE conversation_id = ? AND user_id = ? LIMIT 1", conversationID, userID).Scan(&exists)
 	if err != nil {
-		if err == sql.ErrNoRows {
+		if errors.Is(err, sql.ErrNoRows) {
 			return nil, sql.ErrNoRows
 		}
 		return nil, err
@@ -89,9 +96,9 @@ func (db *appdbimpl) ListMessages(conversationID string, userID int, limit int, 
 		}
 		if media.Valid {
 			m.MediaUrl = media.String
-			m.Kind = "photo"
+			m.Kind = MessageKindPhoto
 		} else {
-			m.Kind = "text"
+			m.Kind = MessageKindText
 		}
 
 		// check if add the replyTo field and forwardedFrom field
@@ -123,7 +130,7 @@ func (db *appdbimpl) CreateMessage(conversationID string, senderID int, text str
 	var exists int
 	err := db.c.QueryRow("SELECT 1 FROM conversation_members WHERE conversation_id = ? AND user_id = ? LIMIT 1", conversationID, senderID).Scan(&exists)
 	if err != nil {
-		if err == sql.ErrNoRows { // no records found
+		if errors.Is(err, sql.ErrNoRows) { // no records found
 			return Message{}, sql.ErrNoRows
 		}
 		return Message{}, err
@@ -172,8 +179,8 @@ func (db *appdbimpl) CreateMediaMessage(conversationID string, senderID int, med
 	}
 
 	// validate kind (photo or gif)
-	if kind != "photo" && kind != "gif" {
-		kind = "photo"
+	if kind != MessageKindPhoto && kind != "gif" {
+		kind = MessageKindPhoto
 	}
 
 	// check if there is a conversation membership
@@ -181,7 +188,7 @@ func (db *appdbimpl) CreateMediaMessage(conversationID string, senderID int, med
 	var exists int
 	err := db.c.QueryRow("SELECT 1 FROM conversation_members WHERE conversation_id = ? AND user_id = ? LIMIT 1", conversationID, senderID).Scan(&exists)
 	if err != nil {
-		if err == sql.ErrNoRows {
+		if errors.Is(err, sql.ErrNoRows) {
 			return Message{}, sql.ErrNoRows
 		}
 		return Message{}, err
@@ -230,7 +237,7 @@ func (db *appdbimpl) ForwardMessage(originalMessageID string, targetConversation
 	err := db.c.QueryRow(`SELECT conversation_id, text, media_url FROM messages WHERE id = ?`, originalMessageID).
 		Scan(&origConvID, &origText, &origMediaURL)
 	if err != nil {
-		if err == sql.ErrNoRows {
+		if errors.Is(err, sql.ErrNoRows) {
 			return Message{}, sql.ErrNoRows // message not found
 		}
 		return Message{}, err
@@ -240,7 +247,7 @@ func (db *appdbimpl) ForwardMessage(originalMessageID string, targetConversation
 	var exists int
 	err = db.c.QueryRow("SELECT 1 FROM conversation_members WHERE conversation_id = ? AND user_id = ? LIMIT 1", origConvID, forwarderUserID).Scan(&exists)
 	if err != nil {
-		if err == sql.ErrNoRows {
+		if errors.Is(err, sql.ErrNoRows) {
 			return Message{}, sql.ErrNoRows // no access to original message
 		}
 		return Message{}, err
@@ -249,7 +256,7 @@ func (db *appdbimpl) ForwardMessage(originalMessageID string, targetConversation
 	// verify the forwarder is a member of the target conversation
 	err = db.c.QueryRow("SELECT 1 FROM conversation_members WHERE conversation_id = ? AND user_id = ? LIMIT 1", targetConversationID, forwarderUserID).Scan(&exists)
 	if err != nil {
-		if err == sql.ErrNoRows {
+		if errors.Is(err, sql.ErrNoRows) {
 			return Message{}, sql.ErrNoRows // not a member of target conversation
 		}
 		return Message{}, err
@@ -262,19 +269,20 @@ func (db *appdbimpl) ForwardMessage(originalMessageID string, targetConversation
 	// determine the kind of message (text or media)
 	var kind string
 	var snippet string
-	if origMediaURL.Valid && origMediaURL.String != "" {
+	switch {
+	case origMediaURL.Valid && origMediaURL.String != "":
 		// media message
-		kind = "photo" // default to photo for forwarded media
+		kind = MessageKindPhoto // default to photo for forwarded media
 		snippet = "[media]"
 		_, err = db.c.Exec(`INSERT INTO messages(id, conversation_id, sender_id, media_url, sent_at, forwarded_from_message_id) VALUES(?,?,?,?,?,?)`,
 			newMsgID, targetConversationID, forwarderUserID, origMediaURL.String, now.Format(time.RFC3339), originalMessageID)
-	} else if origText.Valid && origText.String != "" {
+	case origText.Valid && origText.String != "":
 		// text message
-		kind = "text"
+		kind = MessageKindText
 		snippet = origText.String
 		_, err = db.c.Exec(`INSERT INTO messages(id, conversation_id, sender_id, text, sent_at, forwarded_from_message_id) VALUES(?,?,?,?,?,?)`,
 			newMsgID, targetConversationID, forwarderUserID, origText.String, now.Format(time.RFC3339), originalMessageID)
-	} else {
+	default:
 		return Message{}, fmt.Errorf("original message has no content")
 	}
 
@@ -301,9 +309,9 @@ func (db *appdbimpl) ForwardMessage(originalMessageID string, targetConversation
 		ForwardedFrom:  originalMessageID,
 	}
 
-	if kind == "text" && origText.Valid {
+	if kind == MessageKindText && origText.Valid {
 		m.Text = origText.String
-	} else if kind == "photo" && origMediaURL.Valid {
+	} else if kind == MessageKindPhoto && origMediaURL.Valid {
 		m.MediaUrl = origMediaURL.String
 	}
 
@@ -317,7 +325,7 @@ func (db *appdbimpl) AddReaction(messageID string, userID int, emoji string) (Re
 	var conversationID string
 	err := db.c.QueryRow(`SELECT conversation_id FROM messages WHERE id = ?`, messageID).Scan(&conversationID)
 	if err != nil {
-		if err == sql.ErrNoRows {
+		if errors.Is(err, sql.ErrNoRows) {
 			return Reaction{}, sql.ErrNoRows // message not found
 		}
 		return Reaction{}, err
@@ -327,7 +335,7 @@ func (db *appdbimpl) AddReaction(messageID string, userID int, emoji string) (Re
 	var exists int
 	err = db.c.QueryRow("SELECT 1 FROM conversation_members WHERE conversation_id = ? AND user_id = ? LIMIT 1", conversationID, userID).Scan(&exists)
 	if err != nil {
-		if err == sql.ErrNoRows {
+		if errors.Is(err, sql.ErrNoRows) {
 			return Reaction{}, sql.ErrNoRows // no access to the message
 		}
 		return Reaction{}, err
@@ -371,7 +379,7 @@ func (db *appdbimpl) RemoveReaction(messageID string, reactionID string, userID 
 		LIMIT 1
 		`, messageID, userID).Scan(&conversationID)
 	if err != nil {
-		if err == sql.ErrNoRows {
+		if errors.Is(err, sql.ErrNoRows) {
 			return sql.ErrNoRows // message not found or no access to the conversation
 		}
 		return err
@@ -381,7 +389,7 @@ func (db *appdbimpl) RemoveReaction(messageID string, reactionID string, userID 
 	var exists int
 	err = db.c.QueryRow("SELECT 1 FROM reactions WHERE id = ? AND message_id = ? AND user_id = ? LIMIT 1", reactionID, messageID, userID).Scan(&exists)
 	if err != nil {
-		if err == sql.ErrNoRows {
+		if errors.Is(err, sql.ErrNoRows) {
 			return sql.ErrNoRows // reaction not found
 		}
 		return err
@@ -405,7 +413,7 @@ func (db *appdbimpl) DeleteMessage(messageID string, userID int) error {
 	var exists int
 	err := db.c.QueryRow("SELECT 1 FROM messages WHERE id = ? AND sender_id = ? LIMIT 1", messageID, userID).Scan(&exists)
 	if err != nil {
-		if err == sql.ErrNoRows {
+		if errors.Is(err, sql.ErrNoRows) {
 			return sql.ErrNoRows
 		}
 		return err

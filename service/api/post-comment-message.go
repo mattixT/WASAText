@@ -3,6 +3,7 @@ package api
 import (
 	"database/sql"
 	"encoding/json"
+	"errors"
 	"net/http"
 	"strings"
 
@@ -38,7 +39,7 @@ func (rt *_router) commentMessage(w http.ResponseWriter, r *http.Request, ps htt
 	// call database method to add the reaction (userID from request context)
 	reaction, err := rt.db.AddReaction(messageID, GetUserID(r), reqBody.Emoji)
 	if err != nil {
-		if err == sql.ErrNoRows {
+		if errors.Is(err, sql.ErrNoRows) {
 			// message not found or user doesn't have access to it
 			w.WriteHeader(http.StatusNotFound)
 			return
@@ -54,4 +55,3 @@ func (rt *_router) commentMessage(w http.ResponseWriter, r *http.Request, ps htt
 	w.WriteHeader(http.StatusCreated)
 	_ = json.NewEncoder(w).Encode(reaction)
 }
-

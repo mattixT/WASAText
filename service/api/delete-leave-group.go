@@ -2,6 +2,7 @@ package api
 
 import (
 	"database/sql"
+	"errors"
 	"net/http"
 
 	"github.com/julienschmidt/httprouter"
@@ -19,7 +20,7 @@ func (rt *_router) leaveGroup(w http.ResponseWriter, r *http.Request, ps httprou
 
 	// leave group conversation
 	if err := rt.db.LeaveGroup(convID, GetUserID(r)); err != nil {
-		if err == sql.ErrNoRows {
+		if errors.Is(err, sql.ErrNoRows) {
 			http.Error(w, "Group not found or access denied", http.StatusNotFound)
 			return
 		}

@@ -1,8 +1,9 @@
 package api
 
 import (
-	"net/http"
 	"database/sql"
+	"errors"
+	"net/http"
 	"regexp"
 
 	"github.com/julienschmidt/httprouter"
@@ -32,14 +33,14 @@ func (rt *_router) uncommentMessage(w http.ResponseWriter, r *http.Request, ps h
 	// call database method to remove the reaction
 	err := rt.db.RemoveReaction(messageID, reactionID, userID)
 	if err != nil {
-        if err == sql.ErrNoRows {
-            http.Error(w, "Reaction not found or not owned by the user", http.StatusNotFound)
-            return
-        }
-        ctx.Logger.WithError(err).Error("uncommentMessage: db error")
-        http.Error(w, "Internal Server Error", http.StatusInternalServerError)
-        return
-    }
+		if errors.Is(err, sql.ErrNoRows) {
+			http.Error(w, "Reaction not found or not owned by the user", http.StatusNotFound)
+			return
+		}
+		ctx.Logger.WithError(err).Error("uncommentMessage: db error")
+		http.Error(w, "Internal Server Error", http.StatusInternalServerError)
+		return
+	}
 
 	// return 204 No Content on success
 	w.WriteHeader(http.StatusNoContent)

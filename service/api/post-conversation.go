@@ -3,6 +3,7 @@ package api
 import (
 	"database/sql"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net/http"
 
@@ -48,7 +49,7 @@ func (rt *_router) createConversation(w http.ResponseWriter, r *http.Request, ps
 		// create direct conversation
 		convID, err = rt.db.CreateDirectConversation(userID, targetID)
 		if err != nil {
-			if err == sql.ErrNoRows {
+			if errors.Is(err, sql.ErrNoRows) {
 				http.Error(w, "Target user not found", http.StatusNotFound)
 				return
 			}
@@ -92,5 +93,7 @@ func (rt *_router) createConversation(w http.ResponseWriter, r *http.Request, ps
 	// return 201 Created with conversation ID
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(http.StatusCreated)
-	json.NewEncoder(w).Encode(map[string]string{"conversationId": convID})
+	if err := json.NewEncoder(w).Encode(map[string]string{"conversationId": convID}); err != nil {
+		ctx.Logger.WithError(err).Error("createConversation: write response error")
+	}
 }

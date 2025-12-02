@@ -38,10 +38,10 @@ func (rt *_router) AuthHandler(next httpRouterHandler) httpRouterHandler {
 			http.Error(w, "Unauthorized", http.StatusUnauthorized)
 			return
 		}
-		
+
 		// store userID in request context so handlers can retrieve it
 		r = r.WithContext(context.WithValue(r.Context(), userIDKey, userID))
-		
+
 		// proceed to the next handler
 		next(w, r, ps, ctx)
 	}
