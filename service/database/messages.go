@@ -173,7 +173,7 @@ func (db *appdbimpl) CreateMediaMessage(conversationID string, senderID int, med
 
 	// validate kind (photo or gif)
 	if kind != "photo" && kind != "gif" {
-		kind = "photo" 
+		kind = "photo"
 	}
 
 	// check if there is a conversation membership
@@ -362,7 +362,7 @@ func (db *appdbimpl) AddReaction(messageID string, userID int, emoji string) (Re
 
 func (db *appdbimpl) RemoveReaction(messageID string, reactionID string, userID int) error {
 	// verify that the message is owned by a conversation that the user has access to
-	var conversationID string 
+	var conversationID string
 	err := db.c.QueryRow(`
 		SELECT m.conversation_id
 		FROM messages m
@@ -382,7 +382,7 @@ func (db *appdbimpl) RemoveReaction(messageID string, reactionID string, userID 
 	err = db.c.QueryRow("SELECT 1 FROM reactions WHERE id = ? AND message_id = ? AND user_id = ? LIMIT 1", reactionID, messageID, userID).Scan(&exists)
 	if err != nil {
 		if err == sql.ErrNoRows {
-			return sql.ErrNoRows // reaction not found 
+			return sql.ErrNoRows // reaction not found
 		}
 		return err
 	}
@@ -396,5 +396,27 @@ func (db *appdbimpl) RemoveReaction(messageID string, reactionID string, userID 
 		return err
 	}
 
+	return nil
+}
+
+// DeleteMessage removes a message if it was sent by the specified user.
+func (db *appdbimpl) DeleteMessage(messageID string, userID int) error {
+	// verify ownership
+	var exists int
+	err := db.c.QueryRow("SELECT 1 FROM messages WHERE id = ? AND sender_id = ? LIMIT 1", messageID, userID).Scan(&exists)
+	if err != nil {
+		if err == sql.ErrNoRows {
+			return sql.ErrNoRows
+		}
+		return err
+	}
+	// cleanup reactions first
+	if _, err := db.c.Exec("DELETE FROM reactions WHERE message_id = ?", messageID); err != nil {
+		return err
+	}
+	// delete message
+	if _, err := db.c.Exec("DELETE FROM messages WHERE id = ?", messageID); err != nil {
+		return err
+	}
 	return nil
 }

@@ -45,27 +45,34 @@ type AppDatabase interface {
 
 	Login(username string) (int, error) // method for the login
 
-	SetUserName(id int, name string) error    	  // method to set username
-	GetUser(id int) (User, error)                 // method to get a user by id
-	ExistsUserByName(name string) (bool, error)   // method to check if a username is already in use
-	GetUserIDByName(name string) (int, error)                                           // returns the id for a username
-	SetUserPhotoURL(id int, url string) error                                           // set photo_url for a user
-	SearchUsers(q string, limit int) ([]User, error)                                    // search users by name (case-insensitive, also with a substring)
-	
+	// Users management
+	SetUserName(id int, name string) error                                 // method to set username
+	GetUser(id int) (User, error)                                          // method to get a user by id
+	ExistsUserByName(name string) (bool, error)                            // method to check if a username is already in use
+	GetUserIDByName(name string) (int, error)                              // returns the id for a username
+	SetUserPhotoURL(id int, url string) error                              // set photo_url for a user
+	SetGroupPhotoURL(conversationID string, actorID int, url string) error // set photo_url for a group conversation
+	SearchUsers(q string, limit int) ([]User, error)                       // search users by name (case-insensitive, also with a substring)
+
 	// Conversation management
-	CreateDirectConversation(userID1 int, userID2 int) (string, error)                          // create a direct conversation between two users
-	CreateGroupConversation(creatorID int, groupName string, memberIDs []int) (string, error)   // create a group conversation
-	ListConversations(userID int, limit int, offset int) ([]ConversationSummary, error)         // list of conversations for a user
-	
+	CreateDirectConversation(userID1 int, userID2 int) (string, error)                        // create a direct conversation between two users
+	CreateGroupConversation(creatorID int, groupName string, memberIDs []int) (string, error) // create a group conversation
+	ListConversations(userID int, limit int, offset int) ([]ConversationSummary, error)       // list of conversations for a user
+	AddMembersToGroup(conversationID string, actorID int, usernames []string) error           // add one or more users to a group
+	LeaveGroup(conversationID string, userID int) error                                       // leave a group conversation
+	SetGroupName(conversationID string, actorID int, name string) error                       // set/rename group conversation title
+	GetGroup(conversationID string, actorID int) (Group, error)                               // get group details for a conversation
+
 	// Message management
-	ListMessages(conversationID string, userID int, limit int, before *time.Time) ([]Message, error) // list of messages in a conversation
-	CreateMessage(conversationID string, senderID int, text string, replyToMessageID string) (Message, error)                // create a text message in a conversation
+	ListMessages(conversationID string, userID int, limit int, before *time.Time) ([]Message, error)                                // list of messages in a conversation
+	CreateMessage(conversationID string, senderID int, text string, replyToMessageID string) (Message, error)                       // create a text message in a conversation
 	CreateMediaMessage(conversationID string, senderID int, mediaURL string, kind string, replyToMessageID string) (Message, error) // create a media message in a conversation
-	ForwardMessage(originalMessageID string, targetConversationID string, forwarderUserID int) (Message, error)             // forward a message to another conversation
-	
+	ForwardMessage(originalMessageID string, targetConversationID string, forwarderUserID int) (Message, error)                     // forward a message to another conversation
+	DeleteMessage(messageID string, userID int) error                                                                               // delete a message if owned by user
+
 	// Reaction management
-	AddReaction(messageID string, userID int, emoji string) (Reaction, error)                                               // add a reaction to a message
-	RemoveReaction(messageID string, reactionID string, userID int) error                                                // remove a reaction from a message
+	AddReaction(messageID string, userID int, emoji string) (Reaction, error) // add a reaction to a message
+	RemoveReaction(messageID string, reactionID string, userID int) error     // remove a reaction from a message
 }
 
 type appdbimpl struct {
@@ -92,10 +99,10 @@ func New(db *sql.DB) (AppDatabase, error) {
 		return nil, fmt.Errorf("error creating database structure: %w", err)
 	}
 
-	// ensure the photo_url column exists 
+	// ensure the photo_url column exists
 	_, _ = db.Exec("ALTER TABLE users ADD COLUMN photo_url TEXT;")
 
-	//  ensure the "conversations" and "messages" tables exist
+	// ensure the "conversations" and "messages" tables exist
 	sqlConv := `
 	CREATE TABLE IF NOT EXISTS conversations (
 		id TEXT PRIMARY KEY,

@@ -21,9 +21,15 @@ func (rt *_router) Handler() http.Handler {
 	rt.router.GET("/conversations", rt.wrap(rt.AuthHandler(rt.getMyConversations)))
 	rt.router.GET("/conversations/:conversationId", rt.wrap(rt.AuthHandler(rt.getConversation)))
 	rt.router.POST("/conversations/:conversationId/messages", rt.wrap(rt.AuthHandler(rt.sendMessage)))
+	rt.router.PUT("/conversations/:conversationId/name", rt.wrap(rt.AuthHandler(rt.setGroupName)))
+	rt.router.PUT("/conversations/:conversationId/photo", rt.wrap(rt.AuthHandler(rt.setGroupPhoto)))
+	rt.router.GET("/conversations/:conversationId/group", rt.wrap(rt.AuthHandler(rt.getGroup)))
 	rt.router.POST("/messages/:messageId/forward", rt.wrap(rt.AuthHandler(rt.forwardMessage)))
 	rt.router.POST("/messages/:messageId/reactions", rt.wrap(rt.AuthHandler(rt.commentMessage)))
 	rt.router.DELETE("/messages/:messageId/reactions/:reactionId", rt.wrap(rt.AuthHandler(rt.uncommentMessage)))
+	rt.router.DELETE("/messages/:messageId", rt.wrap(rt.AuthHandler(rt.deleteMessage)))
+	rt.router.POST("/conversations/:conversationId/members", rt.wrap(rt.AuthHandler(rt.addToGroup)))
+	rt.router.DELETE("/conversations/:conversationId/members/me", rt.wrap(rt.AuthHandler(rt.leaveGroup)))
 	// -------------------------
 	rt.router.GET("/liveness", rt.liveness)
 

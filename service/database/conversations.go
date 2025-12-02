@@ -206,3 +206,200 @@ func (db *appdbimpl) CreateGroupConversation(creatorID int, groupName string, me
 
 	return convID, nil
 }
+
+// LeaveGroup removes the given user from a group conversation if they are a member.
+func (db *appdbimpl) LeaveGroup(conversationID string, userID int) error {
+	// ensure conversation exists and is group
+	var kind string
+	if err := db.c.QueryRow(`SELECT kind FROM conversations WHERE id = ?`, conversationID).Scan(&kind); err != nil {
+		if err == sql.ErrNoRows {
+			return sql.ErrNoRows
+		}
+		return err
+	}
+	if kind != "group" {
+		return sql.ErrNoRows
+	}
+	// ensure membership exists
+	var exists int
+	if err := db.c.QueryRow("SELECT 1 FROM conversation_members WHERE conversation_id = ? AND user_id = ? LIMIT 1", conversationID, userID).Scan(&exists); err != nil {
+		if err == sql.ErrNoRows {
+			return sql.ErrNoRows
+		}
+		return err
+	}
+	// delete membership
+	_, err := db.c.Exec("DELETE FROM conversation_members WHERE conversation_id = ? AND user_id = ?", conversationID, userID)
+	return err
+}
+
+// AddMembersToGroup adds one or more users (by username) to a group conversation if the actor is a member.
+func (db *appdbimpl) AddMembersToGroup(conversationID string, actorID int, usernames []string) error {
+	// ensure conversation exists and is a group
+	var kind string
+	if err := db.c.QueryRow(`SELECT kind FROM conversations WHERE id = ?`, conversationID).Scan(&kind); err != nil {
+		if err == sql.ErrNoRows {
+			return sql.ErrNoRows
+		}
+		return err
+	}
+	if kind != "group" {
+		return sql.ErrNoRows
+	}
+
+	// ensure actor is a member
+	var exists int
+	if err := db.c.QueryRow("SELECT 1 FROM conversation_members WHERE conversation_id = ? AND user_id = ? LIMIT 1", conversationID, actorID).Scan(&exists); err != nil {
+		if err == sql.ErrNoRows {
+			return sql.ErrNoRows
+		}
+		return err
+	}
+
+	tx, err := db.c.Begin()
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+
+	for _, uname := range usernames {
+		// resolve username to id
+		var uid int
+		if err := tx.QueryRow("SELECT id FROM users WHERE name = ?", uname).Scan(&uid); err != nil {
+			if err == sql.ErrNoRows {
+				// skip unknown usernames
+				continue
+			}
+			return err
+		}
+		// skip if already a member
+		var m int
+		err = tx.QueryRow("SELECT 1 FROM conversation_members WHERE conversation_id = ? AND user_id = ? LIMIT 1", conversationID, uid).Scan(&m)
+		if err == nil {
+			continue
+		}
+		if err != sql.ErrNoRows {
+			return err
+		}
+		if _, err := tx.Exec("INSERT INTO conversation_members(conversation_id, user_id) VALUES(?,?)", conversationID, uid); err != nil {
+			return err
+		}
+	}
+
+	return tx.Commit()
+}
+
+// SetGroupName updates the title of a group conversation if the actor is a member.
+func (db *appdbimpl) SetGroupName(conversationID string, actorID int, name string) error {
+	// ensure conversation exists and is a group
+	var kind string
+	if err := db.c.QueryRow(`SELECT kind FROM conversations WHERE id = ?`, conversationID).Scan(&kind); err != nil {
+		if err == sql.ErrNoRows {
+			return sql.ErrNoRows
+		}
+		return err
+	}
+	if kind != "group" {
+		return sql.ErrNoRows
+	}
+
+	// ensure actor is a member of the conversation
+	var exists int
+	if err := db.c.QueryRow("SELECT 1 FROM conversation_members WHERE conversation_id = ? AND user_id = ? LIMIT 1", conversationID, actorID).Scan(&exists); err != nil {
+		if err == sql.ErrNoRows {
+			return sql.ErrNoRows
+		}
+		return err
+	}
+
+	// update the conversation title
+	_, err := db.c.Exec("UPDATE conversations SET title = ? WHERE id = ?", name, conversationID)
+	return err
+}
+
+// SetGroupPhotoURL updates the photo_url of a group conversation if the actor is a member.
+func (db *appdbimpl) SetGroupPhotoURL(conversationID string, actorID int, url string) error {
+	// ensure conversation exists and is a group
+	var kind string
+	if err := db.c.QueryRow(`SELECT kind FROM conversations WHERE id = ?`, conversationID).Scan(&kind); err != nil {
+		if err == sql.ErrNoRows {
+			return sql.ErrNoRows
+		}
+		return err
+	}
+	if kind != "group" {
+		return sql.ErrNoRows
+	}
+
+	// ensure actor is a member of the conversation
+	var exists int
+	if err := db.c.QueryRow("SELECT 1 FROM conversation_members WHERE conversation_id = ? AND user_id = ? LIMIT 1", conversationID, actorID).Scan(&exists); err != nil {
+		if err == sql.ErrNoRows {
+			return sql.ErrNoRows
+		}
+		return err
+	}
+
+	// update the conversation photo_url
+	_, err := db.c.Exec("UPDATE conversations SET photo_url = ? WHERE id = ?", url, conversationID)
+	return err
+}
+
+// GetGroup returns the details of a group conversation, including members and creator.
+func (db *appdbimpl) GetGroup(conversationID string, actorID int) (Group, error) {
+	// check conversation exists and is a group
+	var title, photoUrl, kind string
+	var createdAt time.Time
+	if err := db.c.QueryRow(`SELECT title, photo_url, kind, last_message_at FROM conversations WHERE id = ?`, conversationID).Scan(&title, &photoUrl, &kind, &createdAt); err != nil {
+		if err == sql.ErrNoRows {
+			return Group{}, sql.ErrNoRows
+		}
+		return Group{}, err
+	}
+	if kind != "group" {
+		return Group{}, sql.ErrNoRows
+	}
+
+	// ensure actor is a member
+	var exists int
+	if err := db.c.QueryRow("SELECT 1 FROM conversation_members WHERE conversation_id = ? AND user_id = ? LIMIT 1", conversationID, actorID).Scan(&exists); err != nil {
+		if err == sql.ErrNoRows {
+			return Group{}, sql.ErrNoRows
+		}
+		return Group{}, err
+	}
+
+	// get all members
+	rows, err := db.c.Query(`SELECT u.id, u.name, u.photo_url FROM users u JOIN conversation_members m ON m.user_id = u.id WHERE m.conversation_id = ?`, conversationID)
+	if err != nil {
+		return Group{}, err
+	}
+	defer rows.Close()
+	var members []User
+	for rows.Next() {
+		var uid, uname, uphoto string
+		if err := rows.Scan(&uid, &uname, &uphoto); err != nil {
+			return Group{}, err
+		}
+		members = append(members, User{UserId: uid, Name: uname, PhotoUrl: uphoto})
+	}
+	if err := rows.Err(); err != nil {
+		return Group{}, err
+	}
+
+	// find the creator: the first member added
+	var creatorID, creatorName, creatorPhoto string
+	err = db.c.QueryRow(`SELECT u.id, u.name, u.photo_url FROM users u JOIN conversation_members m ON m.user_id = u.id WHERE m.conversation_id = ? ORDER BY m.rowid ASC LIMIT 1`, conversationID).Scan(&creatorID, &creatorName, &creatorPhoto)
+	if err != nil {
+		return Group{}, err
+	}
+
+	return Group{
+		GroupId:   conversationID,
+		Name:      title,
+		PhotoUrl:  photoUrl,
+		Members:   members,
+		CreatedAt: createdAt,
+		CreatedBy: User{UserId: creatorID, Name: creatorName, PhotoUrl: creatorPhoto},
+	}, nil
+}
