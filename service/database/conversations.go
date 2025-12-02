@@ -2,6 +2,7 @@ package database
 
 import (
 	"database/sql"
+	"fmt"
 	"time"
 )
 
@@ -75,4 +76,133 @@ func (db *appdbimpl) ListConversations(userID int, limit int, offset int) ([]Con
 		return nil, err
 	}
 	return res, nil // return the array of conversation summaries
+}
+
+// CreateDirectConversation creates a 1-on-1 conversation between two users.
+// if a conversation already exists between these two users, returns the existing conversation ID.
+func (db *appdbimpl) CreateDirectConversation(userID1 int, userID2 int) (string, error) {
+	// check if conversation already exists between these two users
+	var existingConvID string
+	query := `
+		SELECT cm1.conversation_id 
+		FROM conversation_members cm1
+		JOIN conversation_members cm2 ON cm1.conversation_id = cm2.conversation_id
+		JOIN conversations c ON c.id = cm1.conversation_id
+		WHERE c.kind = 'direct'
+		  AND cm1.user_id = ? 
+		  AND cm2.user_id = ?
+		  AND (SELECT COUNT(*) FROM conversation_members WHERE conversation_id = cm1.conversation_id) = 2
+		LIMIT 1
+	`
+	err := db.c.QueryRow(query, userID1, userID2).Scan(&existingConvID)
+	if err == nil {
+		// conversation already exists
+		return existingConvID, nil
+	}
+	if err != sql.ErrNoRows {
+		// unexpected error
+		return "", err
+	}
+
+	// verify that target user exists
+	var exists int
+	err = db.c.QueryRow("SELECT 1 FROM users WHERE id = ?", userID2).Scan(&exists)
+	if err != nil {
+		if err == sql.ErrNoRows {
+			return "", sql.ErrNoRows // target user not found
+		}
+		return "", err
+	}
+
+	// create new conversation
+	convID := fmt.Sprintf("c_%d", time.Now().UnixNano())
+
+	tx, err := db.c.Begin()
+	if err != nil {
+		return "", err
+	}
+	defer tx.Rollback()
+
+	// insert conversation
+	_, err = tx.Exec(`
+		INSERT INTO conversations (id, kind, title, last_message_at, last_snippet)
+		VALUES (?, 'direct', '', datetime('now'), '')
+	`, convID)
+	if err != nil {
+		return "", err
+	}
+
+	// add both users as members
+	_, err = tx.Exec(`
+		INSERT INTO conversation_members (conversation_id, user_id)
+		VALUES (?, ?), (?, ?)
+	`, convID, userID1, convID, userID2)
+	if err != nil {
+		return "", err
+	}
+
+	if err = tx.Commit(); err != nil {
+		return "", err
+	}
+
+	return convID, nil
+}
+
+// CreateGroupConversation creates a group conversation with the specified name and members.
+// the creator is automatically added as a member
+func (db *appdbimpl) CreateGroupConversation(creatorID int, groupName string, memberIDs []int) (string, error) {
+	convID := fmt.Sprintf("c_%d", time.Now().UnixNano())
+
+	tx, err := db.c.Begin()
+	if err != nil {
+		return "", err
+	}
+	defer tx.Rollback()
+
+	// insert conversation
+	_, err = tx.Exec(`
+		INSERT INTO conversations (id, kind, title, last_message_at, last_snippet)
+		VALUES (?, 'group', ?, datetime('now'), '')
+	`, convID, groupName)
+	if err != nil {
+		return "", err
+	}
+
+	// add creator as member
+	_, err = tx.Exec(`
+		INSERT INTO conversation_members (conversation_id, user_id)
+		VALUES (?, ?)
+	`, convID, creatorID)
+	if err != nil {
+		return "", err
+	}
+
+	// add other members
+	for _, memberID := range memberIDs {
+		if memberID != creatorID { // avoid duplicates
+			// verify member exists
+			var exists int
+			err = tx.QueryRow("SELECT 1 FROM users WHERE id = ?", memberID).Scan(&exists)
+			if err != nil {
+				if err == sql.ErrNoRows {
+					continue // skip non-existent users
+				}
+				return "", err
+			}
+
+			_, err = tx.Exec(`
+				INSERT INTO conversation_members (conversation_id, user_id)
+				VALUES (?, ?)
+			`, convID, memberID)
+			if err != nil {
+				return "", err
+			}
+		}
+	}
+
+	if err = tx.Commit(); err != nil {
+		return "", err
+	}
+
+	return convID, nil
 }

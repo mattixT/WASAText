@@ -359,3 +359,42 @@ func (db *appdbimpl) AddReaction(messageID string, userID int, emoji string) (Re
 
 	return r, nil
 }
+
+func (db *appdbimpl) RemoveReaction(messageID string, reactionID string, userID int) error {
+	// verify that the message is owned by a conversation that the user has access to
+	var conversationID string 
+	err := db.c.QueryRow(`
+		SELECT m.conversation_id
+		FROM messages m
+		JOIN conversation_members cm ON cm.conversation_id = m.conversation_id
+		WHERE m.id = ? AND cm.user_id = ?
+		LIMIT 1
+		`, messageID, userID).Scan(&conversationID)
+	if err != nil {
+		if err == sql.ErrNoRows {
+			return sql.ErrNoRows // message not found or no access to the conversation
+		}
+		return err
+	}
+
+	// verify that che reaction existes and is owned by the user
+	var exists int
+	err = db.c.QueryRow("SELECT 1 FROM reactions WHERE id = ? AND message_id = ? AND user_id = ? LIMIT 1", reactionID, messageID, userID).Scan(&exists)
+	if err != nil {
+		if err == sql.ErrNoRows {
+			return sql.ErrNoRows // reaction not found 
+		}
+		return err
+	}
+	if exists != userID {
+		return sql.ErrNoRows // reaction not owned by user
+	}
+
+	// delete the reaction
+	_, err = db.c.Exec("DELETE FROM reactions WHERE id = ? AND message_id = ? AND user_id = ?", reactionID, messageID, userID)
+	if err != nil {
+		return err
+	}
+
+	return nil
+}

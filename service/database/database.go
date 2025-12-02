@@ -51,12 +51,21 @@ type AppDatabase interface {
 	GetUserIDByName(name string) (int, error)                                           // returns the id for a username
 	SetUserPhotoURL(id int, url string) error                                           // set photo_url for a user
 	SearchUsers(q string, limit int) ([]User, error)                                    // search users by name (case-insensitive, also with a substring)
-	ListConversations(userID int, limit int, offset int) ([]ConversationSummary, error) // list of conversations for a user
+	
+	// Conversation management
+	CreateDirectConversation(userID1 int, userID2 int) (string, error)                          // create a direct conversation between two users
+	CreateGroupConversation(creatorID int, groupName string, memberIDs []int) (string, error)   // create a group conversation
+	ListConversations(userID int, limit int, offset int) ([]ConversationSummary, error)         // list of conversations for a user
+	
+	// Message management
 	ListMessages(conversationID string, userID int, limit int, before *time.Time) ([]Message, error) // list of messages in a conversation
 	CreateMessage(conversationID string, senderID int, text string, replyToMessageID string) (Message, error)                // create a text message in a conversation
 	CreateMediaMessage(conversationID string, senderID int, mediaURL string, kind string, replyToMessageID string) (Message, error) // create a media message in a conversation
 	ForwardMessage(originalMessageID string, targetConversationID string, forwarderUserID int) (Message, error)             // forward a message to another conversation
+	
+	// Reaction management
 	AddReaction(messageID string, userID int, emoji string) (Reaction, error)                                               // add a reaction to a message
+	RemoveReaction(messageID string, reactionID string, userID int) error                                                // remove a reaction from a message
 }
 
 type appdbimpl struct {

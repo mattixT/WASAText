@@ -39,7 +39,7 @@ func (rt *_router) AuthHandler(next httpRouterHandler) httpRouterHandler {
 			return
 		}
 		
-		// Store userID in request context so handlers can retrieve it
+		// store userID in request context so handlers can retrieve it
 		r = r.WithContext(context.WithValue(r.Context(), userIDKey, userID))
 		
 		// proceed to the next handler
@@ -48,7 +48,6 @@ func (rt *_router) AuthHandler(next httpRouterHandler) httpRouterHandler {
 }
 
 // GetUserID extracts the authenticated user ID from the request context.
-// Returns 0 if not found (should never happen in protected routes).
 func GetUserID(r *http.Request) int {
 	if userID, ok := r.Context().Value(userIDKey).(int); ok {
 		return userID

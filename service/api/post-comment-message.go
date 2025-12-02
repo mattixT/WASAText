@@ -12,7 +12,7 @@ import (
 
 // commentMessage handles POST /messages/:messageId/reactions
 func (rt *_router) commentMessage(w http.ResponseWriter, r *http.Request, ps httprouter.Params, ctx reqcontext.RequestContext) {
-	// xxtract messageId from path parameters
+	// extract messageId from path parameters
 	messageID := ps.ByName("messageId")
 	if messageID == "" {
 		w.WriteHeader(http.StatusBadRequest)

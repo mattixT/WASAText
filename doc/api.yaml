@@ -209,8 +209,81 @@ paths:
               schema:
                 $ref: "#/components/schemas/Error"
 
-  # ---- Conversation listing ----
+  # ---- Conversation listing and creation ----
   /conversations:
+    post:
+      tags: [conversations]
+      summary: Create a new conversation
+      description: Creates a new direct chat with another user or a new group conversation.
+      operationId: createConversation
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [kind]
+              properties:
+                kind:
+                  type: string
+                  enum: [direct, group]
+                  description: Type of conversation to create.
+                  example: "direct"
+                targetUserId:
+                  type: string
+                  description: For direct chats, the ID of the other user.
+                  pattern: "^u_[A-Za-z0-9]{2,24}$"
+                  minLength: 4
+                  maxLength: 26
+                  example: "u_123"
+                groupName:
+                  type: string
+                  description: For groups, the name of the group.
+                  minLength: 1
+                  maxLength: 64
+                  example: "Family Chat"
+                memberUserIds:
+                  type: array
+                  description: For groups, list of initial member user IDs (excluding creator).
+                  minItems: 0
+                  maxItems: 150
+                  items:
+                    type: string
+                    pattern: "^u_[A-Za-z0-9]{2,24}$"
+                  example: ["u_123", "u_456"]
+      responses:
+        "201":
+          description: Conversation created successfully.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  conversationId:
+                    type: string
+                    description: ID of the newly created conversation.
+                    pattern: "^c_[A-Za-z0-9]{2,24}$"
+                    example: "c_abc123"
+                example:
+                  conversationId: "c_abc123"
+        "400":
+          description: Bad request (missing required fields).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          description: Unauthorized.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "404":
+          description: Target user not found.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
     get:
       tags: [conversations]
       summary: List conversations
