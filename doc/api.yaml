@@ -222,6 +222,7 @@ paths:
           application/json:
             schema:
               type: object
+              description: Data required to create a new conversation.
               required: [kind]
               properties:
                 kind:
@@ -239,6 +240,7 @@ paths:
                 groupName:
                   type: string
                   description: For groups, the name of the group.
+                  pattern: "^.{1,64}$"
                   minLength: 1
                   maxLength: 64
                   example: "Family Chat"
@@ -250,6 +252,8 @@ paths:
                   items:
                     type: string
                     pattern: "^u_[A-Za-z0-9]{2,24}$"
+                    minLength: 4
+                    maxLength: 26
                   example: ["u_123", "u_456"]
       responses:
         "201":
@@ -257,6 +261,7 @@ paths:
           content:
             application/json:
               schema:
+                description: ID of the newly created conversation.
                 type: object
                 properties:
                   conversationId:
