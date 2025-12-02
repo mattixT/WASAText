@@ -8,6 +8,9 @@ info:
 servers:
   - url: "http://localhost:3000/v1"
 
+security:
+  - bearerAuth: []
+
 # ---- Tags definitions ----
 tags:
   - name: login
@@ -36,6 +39,7 @@ paths:
         If the user does not exist, a new user is created and an identifier is returned. 
         If the user already exists, the existing identifier is returned.
       operationId: doLogin
+      security: []
       requestBody:
         description: User details for performing a simplified login.
         required: true
@@ -79,7 +83,6 @@ paths:
       summary: Update username
       description: Allows the authenticated user to update their username with another that is not already in use.
       operationId: setMyUserName
-      security: [{ bearerAuth: [] }]
       requestBody:
         required: true
         content:
@@ -122,7 +125,7 @@ paths:
       summary: Set or update my profile photo
       description: Uploads a new image and updates the authenticated user's profile picture.
       operationId: setMyPhoto
-      security: [{ bearerAuth: [] }]
+       
       requestBody:
         required: true
         content:
@@ -163,7 +166,7 @@ paths:
       summary: Search users by username
       description: Search for users by a given prefix or substring (case-insensitive).
       operationId: searchUsers
-      security: [{ bearerAuth: [] }]
+      
       parameters:
         - in: query
           name: q
@@ -215,7 +218,6 @@ paths:
       summary: List conversations
       description: Returns the user's conversations sorted in reverse chronological order based on the 'lastMessageAt' field.
       operationId: getMyConversations
-      security: [{ bearerAuth: [] }]
       parameters:
         - in: query
           name: pageToken
@@ -286,7 +288,6 @@ paths:
         Returns the messages of the specified conversation, sorted from most recent to oldest.
         Reading the messages may update their read/delivered status for the authenticated user.
       operationId: getConversation
-      security: [{ bearerAuth: [] }]
       parameters:
         - $ref: "#/components/parameters/conversationId"
         - in: query
@@ -367,7 +368,6 @@ paths:
       summary: Send a new message (text or media), optionally as a reply
       description: Creates a new message in the specified conversation.
       operationId: sendMessage
-      security: [{ bearerAuth: [] }]
       parameters:
         - $ref: "#/components/parameters/conversationId"
       requestBody:
@@ -409,7 +409,6 @@ paths:
         Creates a new message in the target conversation.
         The forwarded message has a forwarding reference and no associated reactions.
       operationId: forwardMessage
-      security: [{ bearerAuth: [] }]
       parameters:
         - $ref: "#/components/parameters/messageId"
       requestBody:
@@ -456,7 +455,6 @@ paths:
       summary: Add a reaction to a message (comment)
       description: Adds the specified reaction to the given message.
       operationId: commentMessage
-      security: [{ bearerAuth: [] }]
       parameters:
         - $ref: "#/components/parameters/messageId"
       requestBody:
@@ -502,7 +500,6 @@ paths:
       summary: Remove a reaction from a message (uncomment)
       description: Removes the specified reaction, only if it was added by the authenticated user.
       operationId: uncommentMessage
-      security: [{ bearerAuth: [] }]
       parameters:
         - $ref: "#/components/parameters/messageId"
         - in: path
@@ -538,7 +535,6 @@ paths:
       summary: Delete one of my messages
       description: Deletes the specified message if it was sent by the authenticated user.
       operationId: deleteMessage
-      security: [{ bearerAuth: [] }]
       parameters:
         - $ref: "#/components/parameters/messageId"
       responses:
@@ -564,7 +560,6 @@ paths:
       summary: Add one or more users to a group
       description: Allowed only for existing members of the group.
       operationId: addToGroup
-      security: [{ bearerAuth: [] }]
       parameters:
         - $ref: "#/components/parameters/conversationId"
       requestBody:
@@ -611,7 +606,6 @@ paths:
       summary: Leave a group
       description: Removes the authenticated user from the group.
       operationId: leaveGroup
-      security: [{ bearerAuth: [] }]
       parameters:
         - $ref: "#/components/parameters/conversationId"
       responses:
@@ -637,7 +631,6 @@ paths:
       summary: Set or update the group name
       description: Updates the name of the group associated with the specified conversation.
       operationId: setGroupName
-      security: [{ bearerAuth: [] }]
       parameters:
         - $ref: "#/components/parameters/conversationId"
       requestBody:
@@ -683,7 +676,6 @@ paths:
       summary: Set or update the group photo
       description: Uploads a new image and sets it as the photo of the group associated with the specified conversation.
       operationId: setGroupPhoto
-      security: [{ bearerAuth: [] }]
       parameters:
         - $ref: "#/components/parameters/conversationId"
       requestBody:
@@ -730,7 +722,6 @@ paths:
       summary: Get group details
       description: Returns the complete details of the group associated with the specified conversation.
       operationId: getGroup
-      security: [{ bearerAuth: [] }]
       parameters:
         - $ref: "#/components/parameters/conversationId"
       responses:
