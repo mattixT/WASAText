@@ -14,13 +14,13 @@ func (rt *_router) Handler() http.Handler {
 	rt.router.POST("/session", rt.wrap(rt.doLogin))
 
 	// ---- PROTECTED ROUTES ----
-	rt.router.PUT("/me/name", rt.wrap(rt.setMyUserName))
-	rt.router.PUT("/me/photo", rt.wrap(rt.setMyPhoto))
-	rt.router.GET("/users", rt.wrap(rt.searchUsers))
-	rt.router.GET("/conversations", rt.wrap(rt.getMyConversations))
-	rt.router.GET("/conversations/:conversationId", rt.wrap(rt.getConversation))
-	rt.router.POST("/conversations/:conversationId/messages", rt.wrap(rt.sendMessage))
-	rt.router.POST("/messages/:messageId/forward", rt.wrap(rt.forwardMessage))
+	rt.router.PUT("/me/name", rt.wrap(rt.AuthHandler(rt.setMyUserName)))
+	rt.router.PUT("/me/photo", rt.wrap(rt.AuthHandler(rt.setMyPhoto)))
+	rt.router.GET("/users", rt.wrap(rt.AuthHandler(rt.searchUsers)))
+	rt.router.GET("/conversations", rt.wrap(rt.AuthHandler(rt.getMyConversations)))
+	rt.router.GET("/conversations/:conversationId", rt.wrap(rt.AuthHandler(rt.getConversation)))
+	rt.router.POST("/conversations/:conversationId/messages", rt.wrap(rt.AuthHandler(rt.sendMessage)))
+	rt.router.POST("/messages/:messageId/forward", rt.wrap(rt.AuthHandler(rt.forwardMessage)))
 	// -------------------------
 	rt.router.GET("/liveness", rt.liveness)
 

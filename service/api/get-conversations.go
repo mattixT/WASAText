@@ -4,7 +4,6 @@ import (
 	"encoding/json"
 	"net/http"
 	"strconv"
-	"strings"
 
 	"github.com/julienschmidt/httprouter"
 	"github.com/mattixT/WASAText/service/api/reqcontext"
@@ -12,19 +11,6 @@ import (
 
 // getMyConversations handles GET /conversations?pageToken=&pageSize=
 func (rt *_router) getMyConversations(w http.ResponseWriter, r *http.Request, ps httprouter.Params, ctx reqcontext.RequestContext) {
-	// autentication
-	authHeader := r.Header.Get("Authorization")
-	if !strings.HasPrefix(authHeader, "Bearer ") {
-		w.WriteHeader(http.StatusUnauthorized)
-		return
-	}
-	tokenString := strings.TrimPrefix(authHeader, "Bearer ")
-	userID, err := strconv.Atoi(tokenString)
-	if err != nil {
-		w.WriteHeader(http.StatusUnauthorized)
-		return
-	}
-
 	// pagination
 	pageSize := 20
 	if ps := r.URL.Query().Get("pageSize"); ps != "" {
@@ -49,7 +35,7 @@ func (rt *_router) getMyConversations(w http.ResponseWriter, r *http.Request, ps
 	}
 
 	// fetch conversations from the database
-	convs, err := rt.db.ListConversations(userID, pageSize, offset)
+	convs, err := rt.db.ListConversations(GetUserID(r), pageSize, offset)
 	if err != nil {
 		ctx.Logger.WithError(err).Error("getMyConversations: db error")
 		w.WriteHeader(http.StatusInternalServerError)

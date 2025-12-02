@@ -6,7 +6,6 @@ import (
 	"errors"
 	"net/http"
 	"regexp"
-	"strconv"
 	"strings"
 
 	"github.com/julienschmidt/httprouter"
@@ -15,19 +14,6 @@ import (
 
 // setMyUserName manages PUT /me/name
 func (rt *_router) setMyUserName(w http.ResponseWriter, r *http.Request, ps httprouter.Params, ctx reqcontext.RequestContext) {
-	// authentication
-	authHeader := r.Header.Get("Authorization")
-	if !strings.HasPrefix(authHeader, "Bearer ") {
-		w.WriteHeader(http.StatusUnauthorized)
-		return
-	}
-	tokenString := strings.TrimPrefix(authHeader, "Bearer ")
-	userID, err := strconv.Atoi(tokenString)
-	if err != nil {
-		w.WriteHeader(http.StatusUnauthorized)
-		return
-	}
-
 	// body parsing
 	type SetNameReq struct {
 		Name string `json:"name"`
@@ -49,7 +35,7 @@ func (rt *_router) setMyUserName(w http.ResponseWriter, r *http.Request, ps http
 
 	// check if the requested username is already in use by another user.
 	if idOwner, err := rt.db.GetUserIDByName(req.Name); err == nil {
-		if idOwner != userID {
+		if idOwner != GetUserID(r) {
 			// name belongs to someone else
 			http.Error(w, "Username already in use", http.StatusConflict)
 			return
@@ -63,7 +49,7 @@ func (rt *_router) setMyUserName(w http.ResponseWriter, r *http.Request, ps http
 	}
 
 	// update DB with new name
-	err = rt.db.SetUserName(userID, req.Name)
+	err := rt.db.SetUserName(GetUserID(r), req.Name)
 	if err != nil {
 		if strings.Contains(err.Error(), "UNIQUE") || strings.Contains(err.Error(), "constraint") {
 			w.WriteHeader(http.StatusConflict)
@@ -75,7 +61,7 @@ func (rt *_router) setMyUserName(w http.ResponseWriter, r *http.Request, ps http
 	}
 
 	// set updated user
-	user, err := rt.db.GetUser(userID)
+	user, err := rt.db.GetUser(GetUserID(r))
 	if err != nil {
 		// user not found, impossible to change username
 		if errors.Is(err, sql.ErrNoRows) {

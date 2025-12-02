@@ -8,8 +8,6 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
-	"strconv"
-	"strings"
 	"time"
 
 	"github.com/julienschmidt/httprouter"
@@ -18,19 +16,6 @@ import (
 
 // setMyPhoto manages PUT /me/photo
 func (rt *_router) setMyPhoto(w http.ResponseWriter, r *http.Request, ps httprouter.Params, ctx reqcontext.RequestContext) {
-	// autentication
-	authHeader := r.Header.Get("Authorization")
-	if !strings.HasPrefix(authHeader, "Bearer ") {
-		w.WriteHeader(http.StatusUnauthorized)
-		return
-	}
-	tokenString := strings.TrimPrefix(authHeader, "Bearer ")
-	userID, err := strconv.Atoi(tokenString)
-	if err != nil {
-		w.WriteHeader(http.StatusUnauthorized)
-		return
-	}
-
 	// parse multipart form (limit memory)
 	const maxMemory = 8 << 20 // 8 MB
 	if err := r.ParseMultipartForm(maxMemory); err != nil {
@@ -94,7 +79,7 @@ func (rt *_router) setMyPhoto(w http.ResponseWriter, r *http.Request, ps httprou
 		}
 	}
 
-	fname := fmt.Sprintf("u_%d_%d%s", userID, time.Now().UnixNano(), ext)
+	fname := fmt.Sprintf("u_%d_%d%s", GetUserID(r), time.Now().UnixNano(), ext)
 	path := filepath.Join(uploadDir, fname)
 
 	// create file on disk
@@ -117,7 +102,7 @@ func (rt *_router) setMyPhoto(w http.ResponseWriter, r *http.Request, ps httprou
 	photoURL := "/public/uploads/users/" + fname
 
 	// try to persist in DB
-	if err := rt.db.SetUserPhotoURL(userID, photoURL); err != nil {
+	if err := rt.db.SetUserPhotoURL(GetUserID(r), photoURL); err != nil {
 		ctx.Logger.WithError(err).Error("SetUserPhotoURL: db error")
 		http.Error(w, "Internal Server Error", http.StatusInternalServerError)
 		return

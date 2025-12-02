@@ -57,6 +57,30 @@ func (db *appdbimpl) GetUserIDByName(name string) (int, error) {
 	return id, nil
 }
 
+func (db *appdbimpl) GetUserById(id int) (User, error) {
+	var u User
+
+	u.UserId = fmt.Sprintf("u_%d", id)
+
+	// to manage the possible null value for the photo
+	var photoUrl sql.NullString
+
+	// take "name" and "photoUrl" from the query
+	query := "SELECT name, photo_url FROM users WHERE id = ?"
+	err := db.c.QueryRow(query, id).Scan(&u.Name, &photoUrl)
+
+	if err != nil {
+		return u, err
+	}
+
+	// if there is the photo, it is assigned to the Url
+	if photoUrl.Valid {
+		u.PhotoUrl = photoUrl.String
+	}
+
+	return u, nil
+}
+
 // SetUserPhotoURL updates the photo_url field for the given user id
 func (db *appdbimpl) SetUserPhotoURL(id int, url string) error {
 	_, err := db.c.Exec("UPDATE users SET photo_url = ? WHERE id = ?", url, id)

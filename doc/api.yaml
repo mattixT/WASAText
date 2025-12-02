@@ -125,7 +125,6 @@ paths:
       summary: Set or update my profile photo
       description: Uploads a new image and updates the authenticated user's profile picture.
       operationId: setMyPhoto
-       
       requestBody:
         required: true
         content:
@@ -166,7 +165,6 @@ paths:
       summary: Search users by username
       description: Search for users by a given prefix or substring (case-insensitive).
       operationId: searchUsers
-      
       parameters:
         - in: query
           name: q

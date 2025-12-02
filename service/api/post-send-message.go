@@ -9,7 +9,6 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
-	"strconv"
 	"strings"
 	"time"
 
@@ -19,19 +18,6 @@ import (
 
 // sendMessage handles POST /conversations/:conversationId/messages for sending messages
 func (rt *_router) sendMessage(w http.ResponseWriter, r *http.Request, ps httprouter.Params, ctx reqcontext.RequestContext) {
-	// authentication
-	authHeader := r.Header.Get("Authorization")
-	if !strings.HasPrefix(authHeader, "Bearer ") {
-		w.WriteHeader(http.StatusUnauthorized)
-		return
-	}
-	tokenString := strings.TrimPrefix(authHeader, "Bearer ")
-	userID, err := strconv.Atoi(tokenString)
-	if err != nil || userID <= 0 {
-		w.WriteHeader(http.StatusUnauthorized)
-		return
-	}
-
 	// read conversation id from the path
 	convID := ps.ByName("conversationId")
 	if convID == "" {
@@ -109,7 +95,7 @@ func (rt *_router) sendMessage(w http.ResponseWriter, r *http.Request, ps httpro
 		}
 
 		// filename: include conv and user
-		fname := fmt.Sprintf("c_%s_u_%d_%d%s", convID, userID, time.Now().UnixNano(), ext)
+		fname := fmt.Sprintf("c_%s_u_%d_%d%s", convID, GetUserID(r), time.Now().UnixNano(), ext)
 		path := filepath.Join(uploadDir, fname)
 
 		// create the file on disk
@@ -131,7 +117,7 @@ func (rt *_router) sendMessage(w http.ResponseWriter, r *http.Request, ps httpro
 		mediaURL := "/public/uploads/messages/" + fname
 
 		// insert the media message in the DB
-		msg, err := rt.db.CreateMediaMessage(convID, userID, mediaURL, kind, replyToMessageID)
+		msg, err := rt.db.CreateMediaMessage(convID, GetUserID(r), mediaURL, kind, replyToMessageID)
 		if err != nil {
 			if err == sql.ErrNoRows {
 				http.Error(w, "Conversation not found or access denied", http.StatusNotFound)
@@ -174,7 +160,7 @@ func (rt *_router) sendMessage(w http.ResponseWriter, r *http.Request, ps httpro
 	}
 
 	// insert the text message in the DB
-	msg, err := rt.db.CreateMessage(convID, userID, body.Text, body.ReplyTo)
+	msg, err := rt.db.CreateMessage(convID, GetUserID(r), body.Text, body.ReplyTo)
 	if err != nil {
 		if err == sql.ErrNoRows {
 			http.Error(w, "Conversation not found or access denied", http.StatusNotFound)

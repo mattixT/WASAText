@@ -5,7 +5,6 @@ import (
 	"encoding/json"
 	"net/http"
 	"strconv"
-	"strings"
 	"time"
 
 	"github.com/julienschmidt/httprouter"
@@ -14,19 +13,6 @@ import (
 
 // getConversation handles GET /conversations/:conversationId
 func (rt *_router) getConversation(w http.ResponseWriter, r *http.Request, ps httprouter.Params, ctx reqcontext.RequestContext) {
-	// authentication
-	authHeader := r.Header.Get("Authorization")
-	if !strings.HasPrefix(authHeader, "Bearer ") {
-		w.WriteHeader(http.StatusUnauthorized)
-		return
-	}
-	tokenString := strings.TrimPrefix(authHeader, "Bearer ")
-	userID, err := strconv.Atoi(tokenString)
-	if err != nil {
-		w.WriteHeader(http.StatusUnauthorized)
-		return
-	}
-
 	// get conversation ID from path
 	convID := ps.ByName("conversationId")
 	if convID == "" {
@@ -59,7 +45,7 @@ func (rt *_router) getConversation(w http.ResponseWriter, r *http.Request, ps ht
 	}
 
 	// fetch messages from the database
-	msgs, err := rt.db.ListMessages(convID, userID, limit, beforePtr)
+	msgs, err := rt.db.ListMessages(convID, GetUserID(r), limit, beforePtr)
 	if err != nil {
 		if err == sql.ErrNoRows {
 			http.Error(w, "Conversation not found or access denied", http.StatusNotFound)

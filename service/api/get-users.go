@@ -5,7 +5,6 @@ import (
 	"net/http"
 	"regexp"
 	"strconv"
-	"strings"
 
 	"github.com/julienschmidt/httprouter"
 	"github.com/mattixT/WASAText/service/api/reqcontext"
@@ -13,18 +12,6 @@ import (
 
 // searchUsers handles GET /users?q=...
 func (rt *_router) searchUsers(w http.ResponseWriter, r *http.Request, ps httprouter.Params, ctx reqcontext.RequestContext) {
-	// autentication
-	authHeader := r.Header.Get("Authorization")
-	if !strings.HasPrefix(authHeader, "Bearer ") {
-		w.WriteHeader(http.StatusUnauthorized)
-		return
-	}
-	tokenString := strings.TrimPrefix(authHeader, "Bearer ")
-	if _, err := strconv.Atoi(tokenString); err != nil {
-		w.WriteHeader(http.StatusUnauthorized)
-		return
-	}
-
 	// get query param
 	q := r.URL.Query().Get("q")
 	if q == "" {
