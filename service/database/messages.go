@@ -310,3 +310,52 @@ func (db *appdbimpl) ForwardMessage(originalMessageID string, targetConversation
 	// return the forwarded message
 	return m, nil
 }
+
+// AddReaction adds a reaction (emoji) to a message if the user has access to it.
+func (db *appdbimpl) AddReaction(messageID string, userID int, emoji string) (Reaction, error) {
+	// get the message's conversation_id to verify access
+	var conversationID string
+	err := db.c.QueryRow(`SELECT conversation_id FROM messages WHERE id = ?`, messageID).Scan(&conversationID)
+	if err != nil {
+		if err == sql.ErrNoRows {
+			return Reaction{}, sql.ErrNoRows // message not found
+		}
+		return Reaction{}, err
+	}
+
+	// verify user is a member of the conversation (has access to the message)
+	var exists int
+	err = db.c.QueryRow("SELECT 1 FROM conversation_members WHERE conversation_id = ? AND user_id = ? LIMIT 1", conversationID, userID).Scan(&exists)
+	if err != nil {
+		if err == sql.ErrNoRows {
+			return Reaction{}, sql.ErrNoRows // no access to the message
+		}
+		return Reaction{}, err
+	}
+
+	// create the reaction
+	now := time.Now().UTC()
+	reactionID := fmt.Sprintf("r_%d", now.UnixNano())
+
+	_, err = db.c.Exec(`INSERT INTO reactions(id, message_id, user_id, emoji, created_at) VALUES(?,?,?,?,?)`,
+		reactionID, messageID, userID, emoji, now.Format(time.RFC3339))
+	if err != nil {
+		return Reaction{}, err
+	}
+
+	// get user name for the response
+	var userName sql.NullString
+	_ = db.c.QueryRow("SELECT name FROM users WHERE id = ?", userID).Scan(&userName)
+
+	// build response
+	r := Reaction{
+		ReactionId: reactionID,
+		MessageId:  messageID,
+		UserId:     fmt.Sprintf("u_%d", userID),
+		UserName:   userName.String,
+		Emoji:      emoji,
+		CreatedAt:  now,
+	}
+
+	return r, nil
+}

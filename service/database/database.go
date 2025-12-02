@@ -56,6 +56,7 @@ type AppDatabase interface {
 	CreateMessage(conversationID string, senderID int, text string, replyToMessageID string) (Message, error)                // create a text message in a conversation
 	CreateMediaMessage(conversationID string, senderID int, mediaURL string, kind string, replyToMessageID string) (Message, error) // create a media message in a conversation
 	ForwardMessage(originalMessageID string, targetConversationID string, forwarderUserID int) (Message, error)             // forward a message to another conversation
+	AddReaction(messageID string, userID int, emoji string) (Reaction, error)                                               // add a reaction to a message
 }
 
 type appdbimpl struct {
@@ -122,6 +123,17 @@ func New(db *sql.DB) (AppDatabase, error) {
 	// add new columns if they don't exist (not required fields)
 	_, _ = db.Exec("ALTER TABLE messages ADD COLUMN reply_to_message_id TEXT;")
 	_, _ = db.Exec("ALTER TABLE messages ADD COLUMN forwarded_from_message_id TEXT;")
+
+	// reactions schema
+	sqlReactions := `
+	CREATE TABLE IF NOT EXISTS reactions (
+		id TEXT PRIMARY KEY,
+		message_id TEXT,
+		user_id INTEGER,
+		emoji TEXT,
+		created_at DATETIME
+	);`
+	_, _ = db.Exec(sqlReactions)
 
 	return &appdbimpl{
 		c: db,
