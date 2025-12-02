@@ -69,14 +69,17 @@ func (rt *_router) sendMessage(w http.ResponseWriter, r *http.Request, ps httpro
 		}
 		defer file.Close()
 
+		// detect content type from uploaded file header
+		contentType := fh.Header.Get("Content-Type")
+
 		// size limit 5MB, fh is filehandler of the uploaded file
 		if fh.Size > 5*1024*1024 {
 			http.Error(w, "file too large", http.StatusBadRequest)
 			return
 		}
 
-		// validate the entire file is a supported image
-		validImage := regexp.MustCompile(`^image/(jpg|png|gif)$`)
+		// validate the uploaded file is a supported image
+		validImage := regexp.MustCompile(`^image/(jpeg|png|gif)$`)
 		if !validImage.MatchString(contentType) {
 			http.Error(w, "unsupported file type", http.StatusBadRequest)
 			return

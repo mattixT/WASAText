@@ -43,8 +43,7 @@ func (rt *_router) getConversation(w http.ResponseWriter, r *http.Request, ps ht
 	}
 	if limit < 1 {
 		limit = 1
-	}
-	else if limit > 200 {
+	} else if limit > 200 {
 		limit = 200
 	}
 

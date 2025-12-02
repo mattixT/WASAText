@@ -55,6 +55,7 @@ type AppDatabase interface {
 	ListMessages(conversationID string, userID int, limit int, before *time.Time) ([]Message, error) // list of messages in a conversation
 	CreateMessage(conversationID string, senderID int, text string, replyToMessageID string) (Message, error)                // create a text message in a conversation
 	CreateMediaMessage(conversationID string, senderID int, mediaURL string, kind string, replyToMessageID string) (Message, error) // create a media message in a conversation
+	ForwardMessage(originalMessageID string, targetConversationID string, forwarderUserID int) (Message, error)             // forward a message to another conversation
 }
 
 type appdbimpl struct {

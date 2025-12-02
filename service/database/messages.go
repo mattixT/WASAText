@@ -53,7 +53,7 @@ func (db *appdbimpl) ListMessages(conversationID string, userID int, limit int, 
 	defer rows.Close()
 
 	var res []Message // the list of messages to return
-	
+
 	for rows.Next() {
 		var id string
 		var conv string
@@ -218,5 +218,95 @@ func (db *appdbimpl) CreateMediaMessage(conversationID string, senderID int, med
 	if replyToMessageID != "" {
 		m.ReplyTo = replyToMessageID
 	}
+	return m, nil
+}
+
+// ForwardMessage forwards an existing message to a target conversation.
+func (db *appdbimpl) ForwardMessage(originalMessageID string, targetConversationID string, forwarderUserID int) (Message, error) {
+	// get the original message details
+	var origConvID string
+	var origText sql.NullString
+	var origMediaURL sql.NullString
+	err := db.c.QueryRow(`SELECT conversation_id, text, media_url FROM messages WHERE id = ?`, originalMessageID).
+		Scan(&origConvID, &origText, &origMediaURL)
+	if err != nil {
+		if err == sql.ErrNoRows {
+			return Message{}, sql.ErrNoRows // message not found
+		}
+		return Message{}, err
+	}
+
+	// verify the forwarder has access to the message
+	var exists int
+	err = db.c.QueryRow("SELECT 1 FROM conversation_members WHERE conversation_id = ? AND user_id = ? LIMIT 1", origConvID, forwarderUserID).Scan(&exists)
+	if err != nil {
+		if err == sql.ErrNoRows {
+			return Message{}, sql.ErrNoRows // no access to original message
+		}
+		return Message{}, err
+	}
+
+	// verify the forwarder is a member of the target conversation
+	err = db.c.QueryRow("SELECT 1 FROM conversation_members WHERE conversation_id = ? AND user_id = ? LIMIT 1", targetConversationID, forwarderUserID).Scan(&exists)
+	if err != nil {
+		if err == sql.ErrNoRows {
+			return Message{}, sql.ErrNoRows // not a member of target conversation
+		}
+		return Message{}, err
+	}
+
+	// create new message in target conversation
+	now := time.Now().UTC()
+	newMsgID := fmt.Sprintf("m_%d", now.UnixNano())
+
+	// determine the kind of message (text or media)
+	var kind string
+	var snippet string
+	if origMediaURL.Valid && origMediaURL.String != "" {
+		// media message
+		kind = "photo" // default to photo for forwarded media
+		snippet = "[media]"
+		_, err = db.c.Exec(`INSERT INTO messages(id, conversation_id, sender_id, media_url, sent_at, forwarded_from_message_id) VALUES(?,?,?,?,?,?)`,
+			newMsgID, targetConversationID, forwarderUserID, origMediaURL.String, now.Format(time.RFC3339), originalMessageID)
+	} else if origText.Valid && origText.String != "" {
+		// text message
+		kind = "text"
+		snippet = origText.String
+		_, err = db.c.Exec(`INSERT INTO messages(id, conversation_id, sender_id, text, sent_at, forwarded_from_message_id) VALUES(?,?,?,?,?,?)`,
+			newMsgID, targetConversationID, forwarderUserID, origText.String, now.Format(time.RFC3339), originalMessageID)
+	} else {
+		return Message{}, fmt.Errorf("original message has no content")
+	}
+
+	if err != nil {
+		return Message{}, err
+	}
+
+	// update target conversation snippet & timestamp
+	_, _ = db.c.Exec(`UPDATE conversations SET last_message_at = ?, last_snippet = ? WHERE id = ?`, now.Format(time.RFC3339), snippet, targetConversationID)
+
+	// build response
+	var forwarderName sql.NullString
+	_ = db.c.QueryRow("SELECT name FROM users WHERE id = ?", forwarderUserID).Scan(&forwarderName)
+
+	m := Message{
+		MessageId:      newMsgID,
+		ConversationId: targetConversationID,
+		SenderId:       fmt.Sprintf("u_%d", forwarderUserID),
+		SenderName:     forwarderName.String,
+		SentAt:         now,
+		Kind:           kind,
+		Status:         "delivered",
+		Reactions:      []Reaction{},
+		ForwardedFrom:  originalMessageID,
+	}
+
+	if kind == "text" && origText.Valid {
+		m.Text = origText.String
+	} else if kind == "photo" && origMediaURL.Valid {
+		m.MediaUrl = origMediaURL.String
+	}
+
+	// return the forwarded message
 	return m, nil
 }
