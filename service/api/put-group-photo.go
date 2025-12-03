@@ -36,7 +36,7 @@ func (rt *_router) setGroupPhoto(w http.ResponseWriter, r *http.Request, ps http
 		http.Error(w, "file is required", http.StatusBadRequest)
 		return
 	}
-	defer file.Close()
+	defer func() { _ = file.Close() }()
 
 	// set a limit according to the API spec
 	if fh.Size > 5*1024*1024 {
@@ -97,7 +97,7 @@ func (rt *_router) setGroupPhoto(w http.ResponseWriter, r *http.Request, ps http
 		http.Error(w, "Internal Server Error", http.StatusInternalServerError)
 		return
 	}
-	defer out.Close()
+	defer func() { _ = out.Close() }()
 
 	// save uploaded file
 	if _, err := io.Copy(out, file); err != nil {
@@ -117,5 +117,7 @@ func (rt *_router) setGroupPhoto(w http.ResponseWriter, r *http.Request, ps http
 	// respond with success and photo URL
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(http.StatusOK)
-	fmt.Fprintf(w, `{"message":"Group photo successfully updated","photoUrl":"%s"}`, photoURL)
+	if _, err := fmt.Fprintf(w, `{"message":"Group photo successfully updated","photoUrl":"%s"}`, photoURL); err != nil {
+		ctx.Logger.WithError(err).Error("setGroupPhoto: write response error")
+	}
 }

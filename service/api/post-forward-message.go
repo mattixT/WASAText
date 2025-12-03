@@ -28,7 +28,7 @@ func (rt *_router) forwardMessage(w http.ResponseWriter, r *http.Request, ps htt
 		w.WriteHeader(http.StatusBadRequest)
 		return
 	}
-	defer r.Body.Close()
+	defer func() { _ = r.Body.Close() }()
 
 	// validate targetConversationId format as "c_<number>"
 	if reqBody.TargetConversationId == "" || !strings.HasPrefix(reqBody.TargetConversationId, "c_") {

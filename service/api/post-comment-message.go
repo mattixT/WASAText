@@ -28,7 +28,7 @@ func (rt *_router) commentMessage(w http.ResponseWriter, r *http.Request, ps htt
 		w.WriteHeader(http.StatusBadRequest)
 		return
 	}
-	defer r.Body.Close()
+	defer func() { _ = r.Body.Close() }()
 
 	// validate emoji (must not be empty)
 	if strings.TrimSpace(reqBody.Emoji) == "" {

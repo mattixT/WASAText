@@ -58,6 +58,7 @@ type AppDatabase interface {
 	CreateDirectConversation(userID1 int, userID2 int) (string, error)                        // create a direct conversation between two users
 	CreateGroupConversation(creatorID int, groupName string, memberIDs []int) (string, error) // create a group conversation
 	ListConversations(userID int, limit int, offset int) ([]ConversationSummary, error)       // list of conversations for a user
+	GetConversationSummary(conversationID string, userID int) (ConversationSummary, error)    // get a single conversation summary
 	AddMembersToGroup(conversationID string, actorID int, usernames []string) error           // add one or more users to a group
 	LeaveGroup(conversationID string, userID int) error                                       // leave a group conversation
 	SetGroupName(conversationID string, actorID int, name string) error                       // set/rename group conversation title

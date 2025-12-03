@@ -39,7 +39,7 @@ func (db *appdbimpl) ListConversations(userID int, limit int, offset int) ([]Con
 	if err != nil {
 		return nil, err
 	}
-	defer rows.Close()
+	defer func() { _ = rows.Close() }()
 
 	var res []ConversationSummary // array of conversation summaries
 	for rows.Next() {
@@ -83,6 +83,64 @@ func (db *appdbimpl) ListConversations(userID int, limit int, offset int) ([]Con
 		return nil, err
 	}
 	return res, nil // return the array of conversation summaries
+}
+
+// GetConversationSummary returns a single conversation summary for the given conversation ID and user.
+func (db *appdbimpl) GetConversationSummary(conversationID string, userID int) (ConversationSummary, error) {
+	// verify user is a member
+	var exists int
+	err := db.c.QueryRow("SELECT 1 FROM conversation_members WHERE conversation_id = ? AND user_id = ? LIMIT 1", conversationID, userID).Scan(&exists)
+	if err != nil {
+		if errors.Is(err, sql.ErrNoRows) {
+			return ConversationSummary{}, sql.ErrNoRows
+		}
+		return ConversationSummary{}, err
+	}
+
+	// query to get the conversation details
+	query := `SELECT c.id, c.kind, c.title, c.photo_url, c.last_message_at, c.last_snippet
+	FROM conversations c
+	WHERE c.id = ?`
+
+	var id string
+	var kind sql.NullString
+	var title sql.NullString
+	var photo sql.NullString
+	var lastAt sql.NullString
+	var lastSnippet sql.NullString
+
+	if err := db.c.QueryRow(query, conversationID).Scan(&id, &kind, &title, &photo, &lastAt, &lastSnippet); err != nil {
+		if errors.Is(err, sql.ErrNoRows) {
+			return ConversationSummary{}, sql.ErrNoRows
+		}
+		return ConversationSummary{}, err
+	}
+
+	cs := ConversationSummary{
+		ConversationId: id,
+	}
+	if kind.Valid {
+		cs.Kind = kind.String
+	}
+	if title.Valid {
+		cs.Title = title.String
+	}
+	if photo.Valid {
+		cs.PhotoUrl = photo.String
+	}
+	if lastAt.Valid {
+		if t, err := time.Parse(time.RFC3339, lastAt.String); err == nil {
+			cs.LastMessageAt = t
+		} else if tt, err2 := time.Parse("2006-01-02 15:04:05", lastAt.String); err2 == nil {
+			cs.LastMessageAt = tt
+		}
+	}
+	if lastSnippet.Valid {
+		cs.LastSnippet = lastSnippet.String
+	}
+	cs.UnreadCount = 0
+
+	return cs, nil
 }
 
 // CreateDirectConversation creates a 1-on-1 conversation between two users.
@@ -381,7 +439,7 @@ func (db *appdbimpl) GetGroup(conversationID string, actorID int) (Group, error)
 	if err != nil {
 		return Group{}, err
 	}
-	defer rows.Close()
+	defer func() { _ = rows.Close() }()
 	var members []User
 	for rows.Next() {
 		var uid, uname, uphoto string

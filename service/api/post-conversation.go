@@ -90,10 +90,21 @@ func (rt *_router) createConversation(w http.ResponseWriter, r *http.Request, ps
 		return
 	}
 
-	// return 201 Created with conversation ID
+	// fetch the conversation summary to return
+	convSummary, err := rt.db.GetConversationSummary(convID, userID)
+	if err != nil {
+		ctx.Logger.WithError(err).Error("createConversation: failed to get conversation summary")
+		http.Error(w, "Internal Server Error", http.StatusInternalServerError)
+		return
+	}
+
+	// return 201 Created with conversation summary
+	response := map[string]interface{}{
+		"conversations": []interface{}{convSummary},
+	}
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(http.StatusCreated)
-	if err := json.NewEncoder(w).Encode(map[string]string{"conversationId": convID}); err != nil {
+	if err := json.NewEncoder(w).Encode(response); err != nil {
 		ctx.Logger.WithError(err).Error("createConversation: write response error")
 	}
 }

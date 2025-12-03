@@ -57,7 +57,7 @@ func (db *appdbimpl) ListMessages(conversationID string, userID int, limit int, 
 	if err != nil {
 		return nil, err
 	}
-	defer rows.Close()
+	defer func() { _ = rows.Close() }()
 
 	var res []Message // the list of messages to return
 

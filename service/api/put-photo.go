@@ -31,7 +31,7 @@ func (rt *_router) setMyPhoto(w http.ResponseWriter, r *http.Request, ps httprou
 		http.Error(w, "file is required", http.StatusBadRequest)
 		return
 	}
-	defer file.Close()
+	defer func() { _ = file.Close() }()
 
 	// set a limit according to the API spec
 	if fh.Size > 5*1024*1024 {
@@ -50,7 +50,6 @@ func (rt *_router) setMyPhoto(w http.ResponseWriter, r *http.Request, ps httprou
 			http.Error(w, "Internal Server Error", http.StatusInternalServerError)
 			return
 		}
-	} else {
 	}
 
 	// accept common image types
@@ -93,7 +92,7 @@ func (rt *_router) setMyPhoto(w http.ResponseWriter, r *http.Request, ps httprou
 		http.Error(w, "Internal Server Error", http.StatusInternalServerError)
 		return
 	}
-	defer out.Close()
+	defer func() { _ = out.Close() }()
 
 	// copy file content to disk
 	if _, err := io.Copy(out, file); err != nil {

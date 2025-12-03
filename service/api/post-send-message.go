@@ -66,7 +66,7 @@ func (rt *_router) sendMessage(w http.ResponseWriter, r *http.Request, ps httpro
 			http.Error(w, "file is required", http.StatusBadRequest)
 			return
 		}
-		defer file.Close()
+		defer func() { _ = file.Close() }()
 
 		// detect content type from uploaded file header
 		contentType := fh.Header.Get("Content-Type")
@@ -118,7 +118,7 @@ func (rt *_router) sendMessage(w http.ResponseWriter, r *http.Request, ps httpro
 			http.Error(w, "Internal Server Error", http.StatusInternalServerError)
 			return
 		}
-		defer out.Close()
+		defer func() { _ = out.Close() }()
 
 		if _, err := io.Copy(out, file); err != nil {
 			ctx.Logger.WithError(err).Error("saving uploaded file")

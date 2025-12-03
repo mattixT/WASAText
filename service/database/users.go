@@ -103,7 +103,7 @@ func (db *appdbimpl) SearchUsers(q string, limit int) ([]User, error) {
 	if err != nil {
 		return nil, err
 	}
-	defer rows.Close()
+	defer func() { _ = rows.Close() }()
 
 	var res []User    // array of users resulting after the research
 	for rows.Next() { // iterate over the result of the query
