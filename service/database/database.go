@@ -70,6 +70,7 @@ type AppDatabase interface {
 	CreateMediaMessage(conversationID string, senderID int, mediaURL string, kind string, replyToMessageID string) (Message, error) // create a media message in a conversation
 	ForwardMessage(originalMessageID string, targetConversationID string, forwarderUserID int) (Message, error)                     // forward a message to another conversation
 	DeleteMessage(messageID string, userID int) error                                                                               // delete a message if owned by user
+	MarkConversationMessagesAsRead(conversationID string, userID int) error                                                         // mark all unread messages in a conversation as read for a user
 
 	// Reaction management
 	AddReaction(messageID string, userID int, emoji string) (Reaction, error) // add a reaction to a message
@@ -140,6 +141,7 @@ func New(db *sql.DB) (AppDatabase, error) {
 	// add new columns if they don't exist (not required fields)
 	_, _ = db.Exec("ALTER TABLE messages ADD COLUMN reply_to_message_id TEXT;")
 	_, _ = db.Exec("ALTER TABLE messages ADD COLUMN forwarded_from_message_id TEXT;")
+	_, _ = db.Exec("ALTER TABLE messages ADD COLUMN read_at DATETIME;")
 
 	// reactions schema
 	sqlReactions := `

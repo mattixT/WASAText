@@ -38,7 +38,7 @@ func (db *appdbimpl) ListMessages(conversationID string, userID int, limit int, 
 	var rows *sql.Rows
 	var q string
 	if before != nil {
-		q = `SELECT m.id, m.conversation_id, m.sender_id, u.name, m.sent_at, m.text, m.media_url, m.reply_to_message_id, m.forwarded_from_message_id
+		q = `SELECT m.id, m.conversation_id, m.sender_id, u.name, m.sent_at, m.text, m.media_url, m.reply_to_message_id, m.forwarded_from_message_id, m.read_at
 		FROM messages m
 		LEFT JOIN users u ON u.id = m.sender_id
 		WHERE m.conversation_id = ? AND m.sent_at < ?
@@ -46,7 +46,7 @@ func (db *appdbimpl) ListMessages(conversationID string, userID int, limit int, 
 		LIMIT ?`
 		rows, err = db.c.Query(q, conversationID, before.Format(time.RFC3339), limit)
 	} else {
-		q = `SELECT m.id, m.conversation_id, m.sender_id, u.name, m.sent_at, m.text, m.media_url, m.reply_to_message_id, m.forwarded_from_message_id
+		q = `SELECT m.id, m.conversation_id, m.sender_id, u.name, m.sent_at, m.text, m.media_url, m.reply_to_message_id, m.forwarded_from_message_id, m.read_at
 		FROM messages m
 		LEFT JOIN users u ON u.id = m.sender_id
 		WHERE m.conversation_id = ?
@@ -71,7 +71,8 @@ func (db *appdbimpl) ListMessages(conversationID string, userID int, limit int, 
 		var media sql.NullString
 		var replyTo sql.NullString
 		var forwardedFrom sql.NullString
-		if err := rows.Scan(&id, &conv, &senderID, &senderName, &sentAt, &text, &media, &replyTo, &forwardedFrom); err != nil {
+		var readAt sql.NullString
+		if err := rows.Scan(&id, &conv, &senderID, &senderName, &sentAt, &text, &media, &replyTo, &forwardedFrom, &readAt); err != nil {
 			return nil, err
 		}
 		m := Message{
@@ -108,7 +109,13 @@ func (db *appdbimpl) ListMessages(conversationID string, userID int, limit int, 
 		if forwardedFrom.Valid && forwardedFrom.String != "" {
 			m.ForwardedFrom = forwardedFrom.String
 		}
-		m.Status = "delivered"
+
+		// set status based on read_at
+		if readAt.Valid && readAt.String != "" {
+			m.Status = "read"
+		} else {
+			m.Status = "delivered"
+		}
 		m.Reactions = []Reaction{}
 		res = append(res, m)
 	}
@@ -427,4 +434,14 @@ func (db *appdbimpl) DeleteMessage(messageID string, userID int) error {
 		return err
 	}
 	return nil
+}
+
+// MarkConversationMessagesAsRead marks all unread messages in a conversation as read for a given user.
+func (db *appdbimpl) MarkConversationMessagesAsRead(conversationID string, userID int) error {
+	_, err := db.c.Exec(`
+		UPDATE messages
+		SET read_at = datetime('now')
+		WHERE conversation_id = ? AND sender_id != ? AND read_at IS NULL
+	`, conversationID, userID)
+	return err
 }

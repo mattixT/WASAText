@@ -57,6 +57,11 @@ func (rt *_router) getConversation(w http.ResponseWriter, r *http.Request, ps ht
 		return
 	}
 
+	// mark messages as read
+	if err := rt.db.MarkConversationMessagesAsRead(convID, GetUserID(r)); err != nil {
+		ctx.Logger.WithError(err).Warn("getConversation: failed to mark messages as read")
+	}
+
 	// response
 	resp := map[string]interface{}{"messages": msgs}
 	w.Header().Set("Content-Type", "application/json")
