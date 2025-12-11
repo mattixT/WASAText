@@ -261,27 +261,15 @@ paths:
           content:
             application/json:
               schema:
-                type: object
-                description: Newly created conversation.
-                properties:
-                  conversations:
-                    type: array
-                    description: Array containing the newly created conversation.
-                    minItems: 1
-                    maxItems: 1
-                    items:
-                      $ref: "#/components/schemas/ConversationSummary"
-                required:
-                  - conversations
+                $ref: "#/components/schemas/ConversationSummary"
               example:
-                conversations:
-                  - id: "c_abc123"
-                    kind: "direct"
-                    title: "Maria_99"
-                    photoUrl: "https://c.example.com/users/maria.jpg"
-                    lastMessageAt: "2025-12-03T10:00:00Z"
-                    lastSnippet: "Hi!"
-                    unreadCount: 0
+                  id: "c_abc123"
+                  kind: "direct"
+                  title: "Maria_99"
+                  photoUrl: "https://c.example.com/users/maria.jpg"
+                  lastMessageAt: "2025-12-03T10:00:00Z"
+                  lastSnippet: "Hi!"
+                  unreadCount: 0
         "400":
           description: Bad request (missing required fields).
           content:
@@ -368,15 +356,71 @@ paths:
 
   # ---- Conversation messages ----
   /conversations/{conversationId}:
+    parameters:
+      - name: conversationId
+        in: path
+        required: true
+        description: Unique identifier of the conversation.
+        schema:
+          type: string
+          pattern: "^c_[A-Za-z0-9]{2,24}$"
+          minLength: 4
+          maxLength: 26
+          example: "c_ab12"
+    get:
+      tags: [conversations]
+      summary: Get conversation details
+      description: Returns details of a single conversation.
+      operationId: getConversation
+      responses:
+        "200":
+          description: Conversation details successfully retrieved.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ConversationSummary"
+              example:
+                  id: "c_abc123"
+                  kind: "direct"
+                  title: "Maria_99"
+                  photoUrl: "https://c.example.com/users/maria.jpg"
+                  lastMessageAt: "2025-12-03T10:00:00Z"
+                  lastSnippet: "Hi!"
+                  unreadCount: 0
+        "404":
+          description: Conversation not found or access denied.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          description: Unauthorized.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+
+  # ---- Message creation ----
+  /conversations/{conversationId}/messages:
+    parameters:
+      - name: conversationId
+        in: path
+        required: true
+        description: Unique identifier of the conversation.
+        schema:
+          type: string
+          pattern: "^c_[A-Za-z0-9]{2,24}$"
+          minLength: 4
+          maxLength: 26
+          example: "c_ab12"
     get:
       tags: [conversations]
       summary: Retrieve the messages of a conversation
       description: |
         Returns the messages of the specified conversation, sorted from most recent to oldest.
         Reading the messages may update their read/delivered status for the authenticated user.
-      operationId: getConversation
+      operationId: getConversationMessages
       parameters:
-        - $ref: "#/components/parameters/conversationId"
         - in: query
           name: limit
           description: Defines the maximum number of messages to retrieve.
@@ -448,15 +492,11 @@ paths:
               schema:
                 $ref: "#/components/schemas/Error"
 
-  # ---- Message creation ----
-  /conversations/{conversationId}/messages:
     post:
       tags: [messages]
       summary: Send a new message (text or media), optionally as a reply
       description: Creates a new message in the specified conversation.
       operationId: sendMessage
-      parameters:
-        - $ref: "#/components/parameters/conversationId"
       requestBody:
         description: Data of the message to send (either text or media).
         required: true
@@ -642,13 +682,22 @@ paths:
 
   # ---- Group membership ----
   /conversations/{conversationId}/members:
+    parameters:
+    - name: conversationId
+      in: path
+      required: true
+      description: Unique identifier of the conversation.
+      schema:
+        type: string
+        pattern: "^c_[A-Za-z0-9]{2,24}$"
+        minLength: 4
+        maxLength: 26
+        example: "c_ab12"
     post:
       tags: [groups]
       summary: Add one or more users to a group
       description: Allowed only for existing members of the group.
       operationId: addToGroup
-      parameters:
-        - $ref: "#/components/parameters/conversationId"
       requestBody:
         description: List of usernames to add to the group.
         required: true
@@ -688,13 +737,22 @@ paths:
                 $ref: "#/components/schemas/Error"
 
   /conversations/{conversationId}/members/me:
+    parameters:
+    - name: conversationId
+      in: path
+      required: true
+      description: Unique identifier of the conversation.
+      schema:
+        type: string
+        pattern: "^c_[A-Za-z0-9]{2,24}$"
+        minLength: 4
+        maxLength: 26
+        example: "c_ab12"
     delete:
       tags: [groups]
       summary: Leave a group
       description: Removes the authenticated user from the group.
       operationId: leaveGroup
-      parameters:
-        - $ref: "#/components/parameters/conversationId"
       responses:
         "204":
           description: Successfully left the group.
@@ -713,13 +771,22 @@ paths:
 
   # ---- Group details ----
   /conversations/{conversationId}/name:
+    parameters:
+    - name: conversationId
+      in: path
+      required: true
+      description: Unique identifier of the conversation.
+      schema:
+        type: string
+        pattern: "^c_[A-Za-z0-9]{2,24}$"
+        minLength: 4
+        maxLength: 26
+        example: "c_ab12"
     put:
       tags: [groups]
       summary: Set or update the group name
       description: Updates the name of the group associated with the specified conversation.
       operationId: setGroupName
-      parameters:
-        - $ref: "#/components/parameters/conversationId"
       requestBody:
         description: The new name to assign to the group.
         required: true
@@ -758,13 +825,22 @@ paths:
                 $ref: "#/components/schemas/Error"
 
   /conversations/{conversationId}/photo:
+    parameters:
+    - name: conversationId
+      in: path
+      required: true
+      description: Unique identifier of the conversation.
+      schema:
+        type: string
+        pattern: "^c_[A-Za-z0-9]{2,24}$"
+        minLength: 4
+        maxLength: 26
+        example: "c_ab12"
     put:
       tags: [groups, media]
       summary: Set or update the group photo
       description: Uploads a new image and sets it as the photo of the group associated with the specified conversation.
       operationId: setGroupPhoto
-      parameters:
-        - $ref: "#/components/parameters/conversationId"
       requestBody:
         description: Image file to set as the new group photo.
         required: true
@@ -804,13 +880,22 @@ paths:
                 $ref: "#/components/schemas/Error"
 
   /conversations/{conversationId}/group:
+    parameters:
+    - name: conversationId
+      in: path
+      required: true
+      description: Unique identifier of the conversation.
+      schema:
+        type: string
+        pattern: "^c_[A-Za-z0-9]{2,24}$"
+        minLength: 4
+        maxLength: 26
+        example: "c_ab12"
     get:
       tags: [groups]
       summary: Get group details
       description: Returns the complete details of the group associated with the specified conversation.
       operationId: getGroup
-      parameters:
-        - $ref: "#/components/parameters/conversationId"
       responses:
         "200":
           description: Group details successfully retrieved.
@@ -843,17 +928,6 @@ components:
         The token represents the unique user identifier returned by the /session login endpoint.
 
   parameters:
-    conversationId:
-      in: path
-      name: conversationId
-      required: true
-      description: Unique identifier of the conversation.
-      schema:
-        type: string
-        pattern: "^c_[A-Za-z0-9]{2,24}$"
-        minLength: 4
-        maxLength: 26
-        example: "c_ab12"
     messageId:
       in: path
       name: messageId

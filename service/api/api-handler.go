@@ -20,6 +20,7 @@ func (rt *_router) Handler() http.Handler {
 	rt.router.POST("/conversations", rt.wrap(rt.AuthHandler(rt.createConversation)))
 	rt.router.GET("/conversations", rt.wrap(rt.AuthHandler(rt.getMyConversations)))
 	rt.router.GET("/conversations/:conversationId", rt.wrap(rt.AuthHandler(rt.getConversation)))
+	rt.router.GET("/conversations/:conversationId/messages", rt.wrap(rt.AuthHandler(rt.getConversationMessages)))
 	rt.router.POST("/conversations/:conversationId/messages", rt.wrap(rt.AuthHandler(rt.sendMessage)))
 	rt.router.PUT("/conversations/:conversationId/name", rt.wrap(rt.AuthHandler(rt.setGroupName)))
 	rt.router.PUT("/conversations/:conversationId/photo", rt.wrap(rt.AuthHandler(rt.setGroupPhoto)))
