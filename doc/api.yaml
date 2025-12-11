@@ -261,27 +261,15 @@ paths:
           content:
             application/json:
               schema:
-                type: object
-                description: Newly created conversation.
-                properties:
-                  conversations:
-                    type: array
-                    description: Array containing the newly created conversation.
-                    minItems: 1
-                    maxItems: 1
-                    items:
-                      $ref: "#/components/schemas/ConversationSummary"
-                required:
-                  - conversations
+                $ref: "#/components/schemas/ConversationSummary"
               example:
-                conversations:
-                  - id: "c_abc123"
-                    kind: "direct"
-                    title: "Maria_99"
-                    photoUrl: "https://c.example.com/users/maria.jpg"
-                    lastMessageAt: "2025-12-03T10:00:00Z"
-                    lastSnippet: "Hi!"
-                    unreadCount: 0
+                id: "c_abc123"
+                kind: "direct"
+                title: "Maria_99"
+                photoUrl: "https://c.example.com/users/maria.jpg"
+                lastMessageAt: "2025-12-03T10:00:00Z"
+                lastSnippet: "Hi!"
+                unreadCount: 0
         "400":
           description: Bad request (missing required fields).
           content:
