@@ -5,4 +5,408 @@ const instance = axios.create({
 	timeout: 1000 * 5
 });
 
+// Helper to convert backend-relative paths (starting with '/') into absolute URLs using the axios baseURL.
+export const makeFullUrl = (p) => {
+	if (!p) return p;
+	if (typeof p !== 'string') return p;
+	if (p.startsWith('http') || p.startsWith('data:')) return p;
+	if (p.startsWith('/')) {
+		const base = (instance && instance.defaults && instance.defaults.baseURL) ? String(instance.defaults.baseURL).replace(/\/$/, '') : '';
+		return `${base}${p}`;
+	}
+	return p;
+};
+
+// Helper to set the Authorization header with the user identifier
+const setAuthHeader = (userId) => {
+	instance.defaults.headers = instance.defaults.headers || {};
+	instance.defaults.headers.common = instance.defaults.headers.common || {};
+	instance.defaults.headers.common['Authorization'] = `${userId}`;
+};
+
+// Login / Create user method
+export const doLogin = async (username) => {
+	try {
+		const response = await instance.post('/session', { name: username });
+		// backend returns { "identifier": "<id>" }
+		const identifier = response?.data?.identifier || response?.data?.id;
+		if (!identifier) throw new Error('Invalid login response, missing identifier');
+
+		// persist and set header for subsequent requests
+		try {
+			localStorage.setItem('authorization', identifier);
+			localStorage.setItem('userId', identifier);
+			localStorage.setItem('username', username || '');
+		} catch (e) {
+			// ignore storage errors
+		}
+		setAuthHeader(identifier);
+		return identifier;
+	} catch (error) {
+		// Detailed logging to help diagnose login failures in the browser console
+		console.error('Login error:', error);
+		if (error && error.response) {
+			console.error('Login response status:', error.response.status);
+			console.error('Login response data:', error.response.data);
+		}
+		throw error;
+	}
+};
+  
+  // Get all conversations for the logged-in user
+export const getMyConversations = async (userId, options = {}) => {
+	setAuthHeader(userId);
+	try {
+		// options can contain pageToken, pageSize or other query params
+		const response = await instance.get('/conversations', { params: options });
+		// server responds with { conversations: [...] }
+		const convs = response?.data?.conversations || [];
+		// Map server conversation shape to frontend-friendly shape expected by components
+		const mapped = convs.map(c => ({
+			// backend uses 'id' for conversation id
+			conversationId: c.id || c.conversationId || null,
+			// keep kind/type
+			kind: c.kind || c.type || null,
+			// title -> name in frontend
+			name: c.title || c.name || 'Conversation',
+			photoUrl: c.photoUrl || c.photo || null,
+			lastMessage: {
+				preview: c.lastSnippet || c.lastMessage || '',
+				timestamp: c.lastMessageAt || c.lastMessageAt || null,
+			},
+			unreadCount: c.unreadCount || 0,
+		}));
+
+		// For direct conversations without a title, try to fetch a recent message to derive the partner's name.
+		const needsName = mapped.filter(c => (c.kind === 'direct' || c.kind === 'direct') && (!c.name || c.name === 'Conversation' || c.name.trim() === ''));
+		if (needsName.length > 0) {
+			// fetch messages for these conversations in parallel
+			await Promise.all(needsName.map(async (c) => {
+				try {
+					const resp = await instance.get(`/conversations/${c.conversationId}`);
+					const msgs = resp?.data?.messages || [];
+					// find most recent sender that's not the current user
+					for (let i = msgs.length - 1; i >= 0; i--) {
+						const m = msgs[i];
+						const sid = m.senderId || (m.sender && m.sender.userId) || null;
+						if (!sid) continue;
+						const numericSid = String(sid).replace(/^u_/, '');
+						const cur = String(userId).replace(/^u_/, '');
+						if (numericSid !== cur) {
+							c.name = (m.senderName || (m.sender && m.sender.name) || c.name || 'Conversation');
+							break;
+						}
+					}
+				} catch (err) {
+					// ignore errors and keep existing name
+					console.warn('Could not derive name for conversation', c.conversationId, err);
+				}
+			}));
+		}
+		return mapped;
+	} catch (error) {
+		console.error('Error fetching conversations:', error);
+		throw error;
+	}
+};
+  
+  // Get a specific conversation by ID
+export const getConversation = async (userId, conversationId, params = {}) => {
+	setAuthHeader(userId);
+	try {
+		const response = await instance.get(`/conversations/${conversationId}`, { params });
+		// server returns { messages: [...] }
+		const msgs = response?.data?.messages || [];
+		// map server message shape to frontend expected shape used by Message.vue
+		const mapped = msgs.map(m => ({
+			id: m.id || m.messageId || null,
+			conversationId: m.conversationId || null,
+			text: m.text || m.preview || '',
+			mediaUrl: m.mediaUrl || m.media_url || null,
+			photo: m.photo || null,
+			timestamp: m.sentAt || m.timestamp || null,
+			status: m.status || null,
+			sender: {
+				userId: m.senderId || null,
+				name: m.senderName || m.sender?.name || null,
+			},
+			replyToMessageId: m.replyToMessageId || m.replyTo || m.replyToMessageID || null,
+			forwardedFromMessageId: m.forwardedFromMessageId || m.forwardedFrom || null,
+			// map reactions/comments if present
+			comments: Array.isArray(m.reactions) ? m.reactions.map(r => ({
+				commentId: r.id || r.reactionId || null,
+				content: r.emoji || r.content || null,
+				sender: { userId: r.userId || r.user?.userId || null, name: r.userName || r.user?.name || null }
+			})) : (m.comments || []),
+			// derive type for reply/forward to help UI
+			type: m.replyToMessageId || m.replyTo ? 'reply' : (m.forwardedFromMessageId || m.forwardedFrom ? 'forward' : 'normal'),
+		}));
+		return { messages: mapped };
+	} catch (error) {
+		console.error('Error fetching conversation:', error);
+		throw error;
+	}
+};
+  
+  	// Send a message (text or photo) to a conversation
+	export const sendMessage = async (userId, conversationId, messageContent) => {
+		setAuthHeader(userId);
+		try {
+				// if messageContent is a File (photo/gif), send multipart/form-data
+				if (messageContent && (messageContent instanceof File || messageContent instanceof Blob)) {
+					const formData = new FormData();
+					// detect kind from mime type
+					let kind = 'photo';
+					if (messageContent.type && messageContent.type.includes('gif')) kind = 'gif';
+					formData.append('kind', kind);
+					formData.append('file', messageContent);
+					const response = await instance.post(`/conversations/${conversationId}/messages`, formData, { headers: { 'Content-Type': 'multipart/form-data' } });
+					return response.data;
+				}
+
+				// otherwise send JSON for text messages
+				const response = await instance.post(`/conversations/${conversationId}/messages`, { kind: 'text', text: messageContent });
+
+			return response.data;
+		} catch (error) {
+			console.error("Error sending message:", error);
+			throw error;
+		}
+	};
+
+  
+  // Forward a message to another conversation
+  export const forwardMessage = async (userId, conversationId, messageId, targetConversationId) => {
+	  setAuthHeader(userId);
+	  try {
+				const response = await instance.post(`/messages/${messageId}/forward`, {
+					conversationId: targetConversationId,
+				});
+		return response.data;
+	  } catch (error) {
+		console.error('Error forwarding message:', error);
+		throw error;
+	  }
+	};
+
+	// Reply to a specific message in a conversation (text or photo)
+	export const replyMessage = async (userId, conversationId, messageId, replyContent) => {
+		setAuthHeader(userId);
+		try {
+				// If replyContent is a file/blob, send multipart with file + replyToMessageId
+				if (replyContent && (replyContent instanceof File || replyContent instanceof Blob)) {
+					const formData = new FormData();
+					let kind = 'photo';
+					if (replyContent.type && replyContent.type.includes('gif')) kind = 'gif';
+					formData.append('kind', kind);
+					formData.append('file', replyContent);
+					formData.append('replyToMessageId', messageId);
+					const response = await instance.post(`/conversations/${conversationId}/messages`, formData, { headers: { 'Content-Type': 'multipart/form-data' } });
+					return response.data;
+				}
+
+				// otherwise send JSON text reply
+				const response = await instance.post(`/conversations/${conversationId}/messages`, { kind: 'text', text: replyContent, replyToMessageId: messageId });
+
+			return response.data;
+		} catch (error) {
+			console.error("Error replying to message:", error);
+			throw error;
+		}
+	};
+	
+	// Comment on a message (react with an emoticon)
+	export const commentMessage = async (userId, conversationId, messageId, comment) => {
+	  setAuthHeader(userId);
+	  try {
+		// API: POST /messages/{messageId}/reactions
+		const response = await instance.post(`/messages/${messageId}/reactions`, {
+		  emoji: comment,
+		});
+		return response.data;
+	  } catch (error) {
+		console.error('Error commenting on message:', error);
+		throw error;
+	  }
+	};
+	
+	// Uncomment (remove a comment) from a message
+	export const uncommentMessage = async (userId, conversationId, messageId, commentId) => {
+	  setAuthHeader(userId);
+	  try {
+		const response = await instance.delete(`/messages/${messageId}/reactions/${commentId}`);
+		return response.data;
+	  } catch (error) {
+		console.error('Error removing comment:', error);
+		throw error;
+	  }
+	};
+	
+	// Delete a message from a conversation
+	export const deleteMessage = async (userId, conversationId, messageId) => {
+	  setAuthHeader(userId);
+	  try {
+		const response = await instance.delete(`/messages/${messageId}`);
+		return response.data;
+	  } catch (error) {
+		console.error('Error deleting message:', error);
+		throw error;
+	  }
+	};
+	
+	// Add a user to a group
+	export const addToGroup = async (userId, groupId, usernameToAdd) => {
+	  setAuthHeader(userId);
+	  try {
+		const response = await instance.post(`/conversations/${groupId}/members`, {
+		  usernames: [usernameToAdd],
+		});
+		return response.data;
+	  } catch (error) {
+		console.error('Error adding user to group:', error);
+		throw error;
+	  }
+	};
+	
+	// Leave a group
+	export const leaveGroup = async (userId, groupId) => {
+	  setAuthHeader(userId);
+	  try {
+		const response = await instance.delete(`/conversations/${groupId}/members/me`);
+		return response.data;
+	  } catch (error) {
+		console.error('Error leaving group:', error);
+		throw error;
+	  }
+	};
+	
+	// Set a new group name
+	export const setGroupName = async (userId, groupId, newName) => {
+	  setAuthHeader(userId);
+	  try {
+		const response = await instance.put(`/conversations/${groupId}/name`, {
+		  name: newName,
+		});
+		return response.data;
+	  } catch (error) {
+		console.error('Error setting group name:', error);
+		throw error;
+	  }
+	};
+	
+	// Set a new group photo
+	export const setGroupPhoto = async (userId, groupId, photo) => {
+		setAuthHeader(userId);
+		
+		// Create a FormData object
+		const formData = new FormData();
+		formData.append('file', photo);
+		
+		try {
+		  const response = await instance.put(`/conversations/${groupId}/photo`, formData, {
+		    headers: { 'Content-Type': 'multipart/form-data' },
+		  });
+		  return response.data;
+		} catch (error) {
+		  console.error('Error setting group photo:', error);
+		  throw error;
+		}
+	};
+	
+	// Set a new user photo
+	export const setMyPhoto = async (userId, photo) => {
+		setAuthHeader(userId);
+		
+		// Create a FormData object
+		const formData = new FormData();
+		formData.append('file', photo);
+		
+		try {
+			const response = await instance.put(`/me/photo`, formData, {
+			  headers: { 'Content-Type': 'multipart/form-data' },
+			});
+			return response.data;
+		} catch (error) {
+			console.error('Error setting profile photo:', error);
+			throw error;
+		}
+	};
+	
+	// Set the user's username
+	export const setMyUserName = async (userId, newUsername) => {
+	  setAuthHeader(userId);
+	  try {
+		const response = await instance.put(`/me/name`, { name: newUsername });
+		return response.data;
+	  } catch (error) {
+		console.error('Error updating username:', error);
+		throw error;
+	  }
+	};
+
+	// Search users by username (returns array of users mapped to frontend shape)
+	export const searchUsers = async (userId, username) => {
+		// if empty query, return empty array to avoid API validation errors
+		if (!username || username.trim().length === 0) return [];
+
+		setAuthHeader(userId);
+		try {
+			const response = await instance.get('/users', { params: { q: username, limit: 10 } });
+			const users = response?.data?.users || [];
+
+			// map backend user shape { id, name, photoUrl } to frontend expected { userId, name, photoUrl }
+			const mapped = users.map(u => ({
+				userId: u.id || u.userId || null,
+				name: u.name || u.username || '',
+				photoUrl: u.photoUrl || u.photo || null,
+				// keep legacy 'photo' field null (components may still read it)
+				photo: null,
+			}));
+
+			return mapped;
+		} catch (error) {
+			console.error('Error searching users:', error);
+			throw error;
+		}
+	};
+  
+	// Add a conversation between two users
+	export const addConversation = async (userId, targetOrData, kind) => {
+		setAuthHeader(userId);
+		try {
+			// kind === 'direct' -> targetOrData is targetUserId (e.g. 'u_123')
+			if (kind === 'direct') {
+				const response = await instance.post('/conversations', { kind: 'direct', targetUserId: targetOrData });
+				return response.data;
+			}
+
+			// kind === 'group' -> targetOrData is an object { groupName, memberUserIds }
+			if (kind === 'group') {
+				const response = await instance.post('/conversations', { kind: 'group', groupName: targetOrData.groupName, memberUserIds: targetOrData.memberUserIds });
+				return response.data;
+			}
+
+			// fallback: try to create direct by username if provided
+			const response = await instance.post('/conversations', { kind: 'direct', targetUserId: targetOrData });
+			return response.data;
+		} catch (error) {
+			console.error('Error adding conversation:', error);
+			throw error;
+		}
+	};
+
+	// Get all members of a group
+	export const getGroupMembers = async (userId, groupId) => {
+		setAuthHeader(userId);
+		try {
+		const response = await instance.get(`/conversations/${groupId}/members`);
+		return response.data || [];
+		} catch (error) {
+		console.error('Error fetching group members:', error);
+		throw error;
+		}
+};
+  
+  
+
 export default instance;
