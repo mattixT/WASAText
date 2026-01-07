@@ -116,7 +116,48 @@ func (db *appdbimpl) ListMessages(conversationID string, userID int, limit int, 
 		} else {
 			m.Status = "delivered"
 		}
+
+		// load reactions for this message
+		reactRows, err := db.c.Query(`
+			SELECT r.id, r.user_id, u.name, r.emoji, r.created_at
+			FROM reactions r
+			LEFT JOIN users u ON u.id = r.user_id
+			WHERE r.message_id = ?
+			ORDER BY r.created_at ASC`, id)
+		if err != nil {
+			return nil, err
+		}
 		m.Reactions = []Reaction{}
+		for reactRows.Next() {
+			var rid string
+			var ruid sql.NullInt64
+			var runame sql.NullString
+			var remoji sql.NullString
+			var rcreated sql.NullString
+			if err := reactRows.Scan(&rid, &ruid, &runame, &remoji, &rcreated); err != nil {
+				return nil, err
+			}
+			r := Reaction{ReactionId: rid, MessageId: id}
+			if ruid.Valid {
+				r.UserId = fmt.Sprintf("u_%d", ruid.Int64)
+			}
+			if runame.Valid {
+				r.UserName = runame.String
+			}
+			if remoji.Valid {
+				r.Emoji = remoji.String
+			}
+			if rcreated.Valid {
+				if t, err := time.Parse(time.RFC3339, rcreated.String); err == nil {
+					r.CreatedAt = t
+				}
+			}
+			m.Reactions = append(m.Reactions, r)
+		}
+		if err := reactRows.Err(); err != nil {
+			return nil, err
+		}
+
 		res = append(res, m)
 	}
 	if err := rows.Err(); err != nil {
@@ -392,17 +433,14 @@ func (db *appdbimpl) RemoveReaction(messageID string, reactionID string, userID 
 		return err
 	}
 
-	// verify that che reaction existes and is owned by the user
+	// verify that the reaction exists and is owned by the user
 	var exists int
 	err = db.c.QueryRow("SELECT 1 FROM reactions WHERE id = ? AND message_id = ? AND user_id = ? LIMIT 1", reactionID, messageID, userID).Scan(&exists)
 	if err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
-			return sql.ErrNoRows // reaction not found
+			return sql.ErrNoRows // reaction not found or not owned by user
 		}
 		return err
-	}
-	if exists != userID {
-		return sql.ErrNoRows // reaction not owned by user
 	}
 
 	// delete the reaction
