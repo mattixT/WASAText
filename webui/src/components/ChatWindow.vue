@@ -101,8 +101,14 @@ export default {
 				console.log("Getting messages");
 				const conversation = await getConversation(userId, conversationId);
 				console.log('getConversation response:', conversation);
-				// backend returns { messages: [...] } — but be tolerant and accept direct array as well
-				this.messages = (conversation && conversation.messages) ? conversation.messages : (Array.isArray(conversation) ? conversation : []);
+					// backend returns { messages: [...] } — but be tolerant and accept direct array as well
+					const raw = (conversation && conversation.messages) ? conversation.messages : (Array.isArray(conversation) ? conversation : []);
+					// Order chronologically (oldest first) so new messages appear at the bottom, like WhatsApp
+					this.messages = [...raw].sort((a, b) => {
+						const ta = a.timestamp ? new Date(a.timestamp).getTime() : 0;
+						const tb = b.timestamp ? new Date(b.timestamp).getTime() : 0;
+						return ta - tb;
+					});
 
 				// Scroll to the bottom after fetching the messages
 				this.scrollToBottom();

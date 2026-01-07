@@ -179,9 +179,10 @@ export const getConversation = async (userId, conversationId, params = {}) => {
   export const forwardMessage = async (userId, conversationId, messageId, targetConversationId) => {
 	  setAuthHeader(userId);
 	  try {
-				const response = await instance.post(`/messages/${messageId}/forward`, {
-					conversationId: targetConversationId,
-				});
+			// backend expects targetConversationId in the body
+			const response = await instance.post(`/messages/${messageId}/forward`, {
+				targetConversationId: targetConversationId,
+			});
 		return response.data;
 	  } catch (error) {
 		console.error('Error forwarding message:', error);

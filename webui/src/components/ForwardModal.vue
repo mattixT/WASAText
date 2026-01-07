@@ -70,7 +70,7 @@ import { getMyConversations, forwardMessage, searchUsers, addConversation } from
 export default {
   props: {
     message: Object,
-    conversationId: Number,
+    conversationId: [String, Number],
   },
   data() {
     return {
@@ -135,11 +135,9 @@ export default {
           await forwardMessage(userId, this.conversationId, this.message.id, this.selectedConversation.conversationId);
         } else if (this.selectedUser) {
           const resp = await addConversation(userId, this.selectedUser.userId, "direct");
-          const created = resp?.conversations?.[0] || null;
-          const convId = created?.id || created?.conversationId || null;
-          // set selectedConversation to a minimal mapped object so the rest of the flow can use conversationId
-          this.selectedConversation = { conversationId: convId, name: created?.title || created?.name || this.selectedUser.name };
-          await forwardMessage(userId, this.conversationId, this.message.id, this.selectedConversation.conversationId);
+          const convId = resp?.conversationId || resp?.id || (resp?.conversations && resp.conversations[0]?.id) || null;
+          this.selectedConversation = { conversationId: convId, name: this.selectedUser.name };
+          await forwardMessage(userId, this.conversationId, this.message.id, convId);
         }
         this.$emit("forward-sent");
         this.close();

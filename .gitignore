@@ -13,5 +13,7 @@ docker-compose.log
 /doc/markdown
 populate_test_data.sql
 whatsapp.db
+utilities.txt
+reset_db.sh
 .vscode/*
 !.vscode/extensions.json
