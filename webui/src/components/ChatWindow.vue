@@ -38,6 +38,7 @@ export default {
 			newMessage: "",
 			messages: [],
 			replyTo: null,
+			selectedMediaFile: null,
 			localConversation: { ...this.conversation },
 			poller: null,
 		};
@@ -61,49 +62,52 @@ export default {
 		}
 	  },
 	  async sendNewMessage() {
-	  if (this.newMessage.trim()) {
-		try {
-		  // If replying to a message, use the reply-specific method
-		  if (this.replyTo) {
-          	await this.sendReplyMessage();
-            return;
-          }
+	  const hasText = this.newMessage && this.newMessage.trim() !== '';
+	  const hasMedia = !!this.selectedMediaFile;
+	  if (!hasText && !hasMedia) return; // nothing to send
+	  try {
+		const userId = localStorage.getItem("userId");
+		const conversationId = this.conversation.conversationId;
+		const payload = hasMedia ? { file: this.selectedMediaFile, caption: this.newMessage } : this.newMessage;
 
-		  // Send a standard new message
-		  const userId = localStorage.getItem("userId");
-		  const conversationId = this.conversation.conversationId;
-					
-		  // Call the sendMessage API function to send the new message
-		  console.log("Sending messages: ", this.newMessage);
-		  await sendMessage(userId, conversationId, this.newMessage);
-				
-		  // Update the messages list with the newly sent message
-		  this.getMessages();
-					
-		  // Reset the input field
-		  this.newMessage = "";
+		if (this.replyTo) {
+			await this.sendReplyMessage(payload);
+		} else {
+			await sendMessage(userId, conversationId, payload);
+		}
 
-		  // Emit event to parent to refresh the conversations
+		// Update the messages list with the newly sent message
+		this.getMessages();
+
+		// Reset inputs
+		this.newMessage = "";
+		this.selectedMediaFile = null;
+		if (this.$refs.photoUploadInput) this.$refs.photoUploadInput.value = null;
+		this.replyTo = null;
+
+		// Emit event to parent to refresh the conversations
 		this.$emit('message-sent');
-		  } catch (error) {
-		  	console.error("Error sending message:", error);
-		  }
-	  	}
-	  },
+	  } catch (error) {
+	  	console.error("Error sending message:", error);
+	  }
+	},
 	  // Handles sending a reply message
-	  async sendReplyMessage() {
+	  async sendReplyMessage(contentOverride = null) {
       try {
         const userId = localStorage.getItem("userId");
         const conversationId = this.conversation.conversationId;
 
-        console.log("Sending reply message:", this.newMessage);
-        await replyMessage(userId, conversationId, this.replyTo.id, this.newMessage);
+		const payload = contentOverride !== null ? contentOverride : this.newMessage;
+		console.log("Sending reply message:", payload);
+		await replyMessage(userId, conversationId, this.replyTo.id, payload);
         
 
         // Refresh the messages list and reset fields
         this.getMessages();
         this.newMessage = "";
         this.replyTo = null;
+		this.selectedMediaFile = null;
+		if (this.$refs.photoUploadInput) this.$refs.photoUploadInput.value = null;
 
         // Emit an event to notify the parent component
         this.$emit('message-sent');
@@ -215,21 +219,10 @@ export default {
 			try {
 				const file = event.target.files[0];
 				if (file) {
-					const userId = localStorage.getItem("userId");
-					const conversationId = this.conversation.conversationId;
-
-					console.log("Sending photo message...");
-					
-					if (this.replyTo) {      
-      					await replyMessage(userId, conversationId, this.replyTo.id, file);
-      					this.replyTo = null; // Resetta lo stato di risposta dopo l'invio
-    				} else {
-      					await sendMessage(userId, conversationId, file);
-    				}
-					this.getMessages();
+					this.selectedMediaFile = file; // store and wait for explicit Send
 				}
 			} catch (error) {
-				console.error("Error sending photo message:", error);
+				console.error("Error selecting photo:", error);
 			}
 		},
 	},

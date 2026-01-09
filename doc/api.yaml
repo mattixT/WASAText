@@ -495,7 +495,9 @@ paths:
     post:
       tags: [messages]
       summary: Send a new message (text or media), optionally as a reply
-      description: Creates a new message in the specified conversation.
+      description: |
+        Creates a new message in the specified conversation.
+        For media uploads (multipart/form-data), you can optionally include a **caption** that will be stored as the message text/snippet.
       operationId: sendMessage
       requestBody:
         description: Data of the message to send (either text or media).
@@ -1147,9 +1149,9 @@ components:
           example: "text"
         text:
           type: string
-          description: Text content of the message.
-          pattern: "^.{1,4000}$"
-          minLength: 1
+          description: Text content of the message. For media messages this field can contain an optional caption.
+          pattern: "^.{0,4000}$"
+          minLength: 0
           maxLength: 4000
           example: "Ok, perfect"
         mediaUrl:
@@ -1291,7 +1293,7 @@ components:
     # ---- Request to send media messages ----
     SendMediaMessageRequest:
       type: object
-      description: Request for sending a multimedia message (photo or GIF).
+      description: Request for sending a multimedia message (photo or GIF) with optional caption.
       required: [kind, file]
       properties:
         kind:
@@ -1310,6 +1312,13 @@ components:
           maxLength: 5000000
           pattern: "^.*$"
           example: (binarystring)
+        caption:
+          type: string
+          description: Optional caption to accompany the media (shown as message text/snippet when present).
+          pattern: "^.{0,4000}$"
+          minLength: 0
+          maxLength: 4000
+          example: "Look at this!"
         replyToMessageId:
           type: string
           description: ID of the message being replied to, if applicable.

@@ -4,13 +4,15 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"strings"
 	"time"
 )
 
 const (
 	// message kinds used across message operations
-	MessageKindPhoto = "photo"
-	MessageKindText  = "text"
+	MessageKindPhoto    = "photo"
+	MessageKindText     = "text"
+	MessageSnippetMedia = "[media]"
 )
 
 // ListMessages returns the messages for a conversation if the given user is a member.
@@ -219,8 +221,8 @@ func (db *appdbimpl) CreateMessage(conversationID string, senderID int, text str
 	return m, nil
 }
 
-// CreateMediaMessage inserts a new media message in the given conversation if the sender is a member.
-func (db *appdbimpl) CreateMediaMessage(conversationID string, senderID int, mediaURL string, kind string, replyToMessageID string) (Message, error) {
+// CreateMediaMessage inserts a new media message (optionally with a caption) in the given conversation if the sender is a member.
+func (db *appdbimpl) CreateMediaMessage(conversationID string, senderID int, mediaURL string, kind string, caption string, replyToMessageID string) (Message, error) {
 	// basic validation
 	if conversationID == "" || mediaURL == "" {
 		return Message{}, fmt.Errorf("invalid empty fields")
@@ -245,15 +247,19 @@ func (db *appdbimpl) CreateMediaMessage(conversationID string, senderID int, med
 	now := time.Now().UTC()
 	msgID := fmt.Sprintf("m_%d", now.UnixNano())
 
-	// insert media message into db (no text, only media_url) with eventual reply_to_message_id
-	_, err = db.c.Exec(`INSERT INTO messages(id, conversation_id, sender_id, media_url, sent_at, reply_to_message_id) VALUES(?,?,?,?,?,?)`,
-		msgID, conversationID, senderID, mediaURL, now.Format(time.RFC3339), sql.NullString{String: replyToMessageID, Valid: replyToMessageID != ""})
+	// insert media message into db with optional caption text and media_url, plus eventual reply_to_message_id
+	_, err = db.c.Exec(`INSERT INTO messages(id, conversation_id, sender_id, text, media_url, sent_at, reply_to_message_id) VALUES(?,?,?,?,?,?,?)`,
+		msgID, conversationID, senderID, caption, mediaURL, now.Format(time.RFC3339), sql.NullString{String: replyToMessageID, Valid: replyToMessageID != ""})
 	if err != nil {
 		return Message{}, err
 	}
 
-	// update conversation snippet & timestamp
-	_, _ = db.c.Exec(`UPDATE conversations SET last_message_at = ?, last_snippet = ? WHERE id = ?`, now.Format(time.RFC3339), "[media]", conversationID)
+	// update conversation snippet & timestamp (use caption if provided, otherwise fallback)
+	snippet := MessageSnippetMedia
+	if strings.TrimSpace(caption) != "" {
+		snippet = caption
+	}
+	_, _ = db.c.Exec(`UPDATE conversations SET last_message_at = ?, last_snippet = ? WHERE id = ?`, now.Format(time.RFC3339), snippet, conversationID)
 
 	// build response
 	var senderName sql.NullString
@@ -266,6 +272,7 @@ func (db *appdbimpl) CreateMediaMessage(conversationID string, senderID int, med
 		SenderName:     senderName.String,
 		SentAt:         now,
 		Kind:           kind,
+		Text:           caption,
 		MediaUrl:       mediaURL,
 		Status:         "delivered",
 		Reactions:      []Reaction{},
@@ -321,7 +328,7 @@ func (db *appdbimpl) ForwardMessage(originalMessageID string, targetConversation
 	case origMediaURL.Valid && origMediaURL.String != "":
 		// media message
 		kind = MessageKindPhoto // default to photo for forwarded media
-		snippet = "[media]"
+		snippet = MessageSnippetMedia
 		_, err = db.c.Exec(`INSERT INTO messages(id, conversation_id, sender_id, media_url, sent_at, forwarded_from_message_id) VALUES(?,?,?,?,?,?)`,
 			newMsgID, targetConversationID, forwarderUserID, origMediaURL.String, now.Format(time.RFC3339), originalMessageID)
 	case origText.Valid && origText.String != "":

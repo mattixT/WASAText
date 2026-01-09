@@ -25,11 +25,11 @@
       <div v-if="(localMessage.sender && localMessage.sender.userId ? localMessage.sender.userId.replace(/^u_/, '') !== userId : true)"
         class="fw-bold">{{ localMessage.sender.name }}</div>
       
-      <!-- Message Content (Text or Photo) -->
+      <!-- Message Content (Photo + optional caption) -->
       <div>
-        <p class="mb-0" v-if="!localMessage.mediaUrl && !localMessage.photo">{{ localMessage.text }}</p>
-        <img v-if="localMessage.mediaUrl" :src="makeFullUrl(localMessage.mediaUrl)" class="img-fluid" alt="Message Media" />
-        <img v-else-if="localMessage.photo" :src="`data:image/png;base64,${localMessage.photo}`" class="img-fluid" alt="Message Photo" />
+        <img v-if="localMessage.mediaUrl" :src="makeFullUrl(localMessage.mediaUrl)" class="img-fluid mb-2" alt="Message Media" />
+        <img v-else-if="localMessage.photo" :src="`data:image/png;base64,${localMessage.photo}`" class="img-fluid mb-2" alt="Message Photo" />
+        <p class="mb-0" v-if="localMessage.text">{{ localMessage.text }}</p>
       </div>
 
       <!-- Message Status (Checkmarks) -->

@@ -191,26 +191,33 @@ export const getConversationMessages = async (userId, conversationId, options = 
 	}
 };
   
-  	// Send a message (text or photo) to a conversation
+	// Send a message (text or photo) to a conversation. For media, you can pass a File/Blob or an object { file, caption }.
 	export const sendMessage = async (userId, conversationId, messageContent) => {
 		setAuthHeader(userId);
 		try {
-				// if messageContent is a File (photo/gif), send multipart/form-data
-				if (messageContent && (messageContent instanceof File || messageContent instanceof Blob)) {
-					const formData = new FormData();
-					// detect kind from mime type
-					let kind = 'photo';
-					if (messageContent.type && messageContent.type.includes('gif')) kind = 'gif';
-					formData.append('kind', kind);
-					formData.append('file', messageContent);
-					const response = await instance.post(`/conversations/${conversationId}/messages`, formData, { headers: { 'Content-Type': 'multipart/form-data' } });
-					return response.data;
+			// handle media payloads (File/Blob or { file, caption })
+			const isMediaObject = messageContent && typeof messageContent === 'object' && messageContent.file && (messageContent.file instanceof File || messageContent.file instanceof Blob);
+			const isFile = messageContent && (messageContent instanceof File || messageContent instanceof Blob);
+			if (isMediaObject || isFile) {
+				const file = isMediaObject ? messageContent.file : messageContent;
+				const caption = isMediaObject ? messageContent.caption : undefined;
+				const formData = new FormData();
+				// detect kind from mime type
+				let kind = 'photo';
+				if (file.type && file.type.includes('gif')) kind = 'gif';
+				formData.append('kind', kind);
+				formData.append('file', file);
+				if (caption && String(caption).trim() !== '') {
+					formData.append('caption', caption);
 				}
+				const response = await instance.post(`/conversations/${conversationId}/messages`, formData, { headers: { 'Content-Type': 'multipart/form-data' } });
+				return response.data;
+			}
 
-				// otherwise send JSON for text messages
-				const response = await instance.post(`/conversations/${conversationId}/messages`, { kind: 'text', text: messageContent });
+			// otherwise send JSON for text messages
+			const response = await instance.post(`/conversations/${conversationId}/messages`, { kind: 'text', text: messageContent });
 
-			return response.data;
+		return response.data;
 		} catch (error) {
 			console.error("Error sending message:", error);
 			throw error;
@@ -233,26 +240,33 @@ export const getConversationMessages = async (userId, conversationId, options = 
 	  }
 	};
 
-	// Reply to a specific message in a conversation (text or photo)
+	// Reply to a specific message in a conversation (text or photo). For media, pass File/Blob or { file, caption }.
 	export const replyMessage = async (userId, conversationId, messageId, replyContent) => {
 		setAuthHeader(userId);
 		try {
-				// If replyContent is a file/blob, send multipart with file + replyToMessageId
-				if (replyContent && (replyContent instanceof File || replyContent instanceof Blob)) {
-					const formData = new FormData();
-					let kind = 'photo';
-					if (replyContent.type && replyContent.type.includes('gif')) kind = 'gif';
-					formData.append('kind', kind);
-					formData.append('file', replyContent);
-					formData.append('replyToMessageId', messageId);
-					const response = await instance.post(`/conversations/${conversationId}/messages`, formData, { headers: { 'Content-Type': 'multipart/form-data' } });
-					return response.data;
+			const isMediaObject = replyContent && typeof replyContent === 'object' && replyContent.file && (replyContent.file instanceof File || replyContent.file instanceof Blob);
+			const isFile = replyContent && (replyContent instanceof File || replyContent instanceof Blob);
+			// If replyContent is a media payload, send multipart with file + replyToMessageId and optional caption
+			if (isMediaObject || isFile) {
+				const file = isMediaObject ? replyContent.file : replyContent;
+				const caption = isMediaObject ? replyContent.caption : undefined;
+				const formData = new FormData();
+				let kind = 'photo';
+				if (file.type && file.type.includes('gif')) kind = 'gif';
+				formData.append('kind', kind);
+				formData.append('file', file);
+				if (caption && String(caption).trim() !== '') {
+					formData.append('caption', caption);
 				}
+				formData.append('replyToMessageId', messageId);
+				const response = await instance.post(`/conversations/${conversationId}/messages`, formData, { headers: { 'Content-Type': 'multipart/form-data' } });
+				return response.data;
+			}
 
-				// otherwise send JSON text reply
-				const response = await instance.post(`/conversations/${conversationId}/messages`, { kind: 'text', text: replyContent, replyToMessageId: messageId });
+			// otherwise send JSON text reply
+			const response = await instance.post(`/conversations/${conversationId}/messages`, { kind: 'text', text: replyContent, replyToMessageId: messageId });
 
-			return response.data;
+		return response.data;
 		} catch (error) {
 			console.error("Error replying to message:", error);
 			throw error;

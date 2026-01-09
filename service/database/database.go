@@ -66,12 +66,12 @@ type AppDatabase interface {
 	ClearConversationPreview(conversationID string) error                                     // clear last_message_at/snippet for an empty conversation
 
 	// Message management
-	ListMessages(conversationID string, userID int, limit int, before *time.Time) ([]Message, error)                                // list of messages in a conversation
-	CreateMessage(conversationID string, senderID int, text string, replyToMessageID string) (Message, error)                       // create a text message in a conversation
-	CreateMediaMessage(conversationID string, senderID int, mediaURL string, kind string, replyToMessageID string) (Message, error) // create a media message in a conversation
-	ForwardMessage(originalMessageID string, targetConversationID string, forwarderUserID int) (Message, error)                     // forward a message to another conversation
-	DeleteMessage(messageID string, userID int) error                                                                               // delete a message if owned by user
-	MarkConversationMessagesAsRead(conversationID string, userID int) error                                                         // mark all unread messages in a conversation as read for a user
+	ListMessages(conversationID string, userID int, limit int, before *time.Time) ([]Message, error)                                                // list of messages in a conversation
+	CreateMessage(conversationID string, senderID int, text string, replyToMessageID string) (Message, error)                                       // create a text message in a conversation
+	CreateMediaMessage(conversationID string, senderID int, mediaURL string, kind string, caption string, replyToMessageID string) (Message, error) // create a media message in a conversation
+	ForwardMessage(originalMessageID string, targetConversationID string, forwarderUserID int) (Message, error)                                     // forward a message to another conversation
+	DeleteMessage(messageID string, userID int) error                                                                                               // delete a message if owned by user
+	MarkConversationMessagesAsRead(conversationID string, userID int) error                                                                         // mark all unread messages in a conversation as read for a user
 
 	// Reaction management
 	AddReaction(messageID string, userID int, emoji string) (Reaction, error) // add a reaction to a message

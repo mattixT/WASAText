@@ -56,6 +56,9 @@ func (rt *_router) sendMessage(w http.ResponseWriter, r *http.Request, ps httpro
 			return
 		}
 
+		// optional caption for the media message
+		caption := strings.TrimSpace(r.FormValue("caption"))
+
 		// optional replyToMessageId
 		replyToMessageID := r.FormValue("replyToMessageId")
 
@@ -130,7 +133,7 @@ func (rt *_router) sendMessage(w http.ResponseWriter, r *http.Request, ps httpro
 		mediaURL := "/uploads/messages/" + fname
 
 		// insert the media message in the DB
-		msg, err := rt.db.CreateMediaMessage(convID, GetUserID(r), mediaURL, kind, replyToMessageID)
+		msg, err := rt.db.CreateMediaMessage(convID, GetUserID(r), mediaURL, kind, caption, replyToMessageID)
 		if err != nil {
 			if errors.Is(err, sql.ErrNoRows) {
 				http.Error(w, "Conversation not found or access denied", http.StatusNotFound)
