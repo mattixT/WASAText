@@ -375,6 +375,7 @@ export default {
       ref="forwardModal"
       :conversationId="conversationIdToForward"
       :message="messageToForward"
+      :originConversation="selectedConversation"
       @forward-sent="refreshAndDeselect"
     />
 

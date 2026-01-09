@@ -27,7 +27,18 @@ func (db *appdbimpl) ListConversations(userID int, limit int, offset int) ([]Con
 	}
 
 	// query to get conversations for the user
-	query := `SELECT c.id, c.kind, c.title, c.photo_url, c.last_message_at, c.last_snippet
+	// For direct chats with empty/placeholder title, derive it from the other participant's username
+	query := `SELECT c.id, c.kind,
+	CASE
+	  WHEN c.kind = 'direct' AND (c.title IS NULL OR TRIM(c.title) = '') THEN (
+	    SELECT u.name FROM users u
+	    JOIN conversation_members cm2 ON cm2.user_id = u.id
+	    WHERE cm2.conversation_id = c.id AND cm2.user_id != m.user_id
+	    LIMIT 1
+	  )
+	  ELSE c.title
+	END AS title,
+	c.photo_url, c.last_message_at, c.last_snippet
 	FROM conversations c
 	JOIN conversation_members m ON m.conversation_id = c.id
 	WHERE m.user_id = ?
@@ -109,7 +120,18 @@ func (db *appdbimpl) GetConversationSummary(conversationID string, userID int) (
 	}
 
 	// query to get the conversation details
-	query := `SELECT c.id, c.kind, c.title, c.photo_url, c.last_message_at, c.last_snippet
+	// For direct chats with empty/placeholder title, derive it from the other participant's username
+	query := `SELECT c.id, c.kind,
+	CASE
+	  WHEN c.kind = 'direct' AND (c.title IS NULL OR TRIM(c.title) = '') THEN (
+	    SELECT u.name FROM users u
+	    JOIN conversation_members cm2 ON cm2.user_id = u.id
+	    WHERE cm2.conversation_id = c.id AND cm2.user_id != ?
+	    LIMIT 1
+	  )
+	  ELSE c.title
+	END AS title,
+	c.photo_url, c.last_message_at, c.last_snippet
 	FROM conversations c
 	WHERE c.id = ?`
 
@@ -120,7 +142,7 @@ func (db *appdbimpl) GetConversationSummary(conversationID string, userID int) (
 	var lastAt sql.NullString
 	var lastSnippet sql.NullString
 
-	if err := db.c.QueryRow(query, conversationID).Scan(&id, &kind, &title, &photo, &lastAt, &lastSnippet); err != nil {
+	if err := db.c.QueryRow(query, userID, conversationID).Scan(&id, &kind, &title, &photo, &lastAt, &lastSnippet); err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
 			return ConversationSummary{}, sql.ErrNoRows
 		}
