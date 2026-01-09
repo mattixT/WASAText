@@ -126,8 +126,8 @@ func (rt *_router) sendMessage(w http.ResponseWriter, r *http.Request, ps httpro
 			return
 		}
 
-		// url for public access
-		mediaURL := "/public/uploads/messages/" + fname
+		// url for public access (served at /uploads/*)
+		mediaURL := "/uploads/messages/" + fname
 
 		// insert the media message in the DB
 		msg, err := rt.db.CreateMediaMessage(convID, GetUserID(r), mediaURL, kind, replyToMessageID)

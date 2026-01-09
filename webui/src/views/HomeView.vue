@@ -1,6 +1,6 @@
 // ChatView.vue
 <script>
-import { getMyConversations, addConversation, addToGroup, setMyUserName, setGroupName, setMyPhoto, searchUsers  } from "@/services/axios";
+import { getMyConversations, addConversation, addToGroup, setMyUserName, setGroupName, setMyPhoto, searchUsers, makeFullUrl  } from "@/services/axios";
 import ConversationList from "@/components/ConversationList.vue";
 import ChatWindow from "@/components/ChatWindow.vue";
 import SearchDialog from "@/components/SearchDialog.vue";
@@ -24,6 +24,11 @@ export default {
       userPhoto: localStorage.getItem("userPhoto"),
       groupChangeName: null,
     };
+  },
+  computed: {
+    userPhotoSrc() {
+      return this.userPhoto ? makeFullUrl(this.userPhoto) : null;
+    }
   },
   mounted() {
     this.setUserPhoto(this.username);
@@ -271,7 +276,7 @@ export default {
     <!-- User Bar -->
     <div class="row bg-custom-gray text-dark py-2 px-4 align-items-center" style="height: 10%;">
       <div class="col d-flex align-items-center">
-  <img v-if="userPhoto" :src="(userPhoto && (userPhoto.startsWith('http') || userPhoto.startsWith('/'))) ? userPhoto : `data:image/png;base64,${userPhoto}`" alt="User Photo" class="user-photo me-2" style="width: 40px; height: 40px; border-radius: 50%; object-fit: cover;" />
+    <img v-if="userPhotoSrc" :src="userPhotoSrc" alt="User Photo" class="user-photo me-2" style="width: 40px; height: 40px; border-radius: 50%; object-fit: cover;" />
         <i v-else class="bi bi-person-circle me-2" style="font-size: 30px;"></i>
         <h5 class="mb-0">{{ username }}</h5>
       </div>

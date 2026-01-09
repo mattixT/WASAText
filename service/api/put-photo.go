@@ -102,7 +102,7 @@ func (rt *_router) setMyPhoto(w http.ResponseWriter, r *http.Request, ps httprou
 	}
 
 	// build url for stored file (served by static web server).
-	photoURL := "/public/uploads/users/" + fname
+	photoURL := "/uploads/users/" + fname
 
 	// try to persist in DB
 	if err := rt.db.SetUserPhotoURL(GetUserID(r), photoURL); err != nil {

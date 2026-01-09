@@ -106,7 +106,7 @@ func (rt *_router) setGroupPhoto(w http.ResponseWriter, r *http.Request, ps http
 		return
 	}
 
-	photoURL := "/public/uploads/groups/" + fname
+	photoURL := "/uploads/groups/" + fname
 
 	// update DB with new group photo URL
 	if err := rt.db.SetGroupPhotoURL(convID, GetUserID(r), photoURL); err != nil {
