@@ -77,10 +77,13 @@ export const getMyConversations = async (userId, options = {}) => {
 			unreadCount: c.unreadCount || 0,
 		}));
 
-		// Drop conversations with no content (all messages removed): no preview text
+		// Drop empty directs only when they have no preview and no timestamp (cleared); keep groups always
 		const filtered = mapped.filter(c => {
 			const preview = (c.lastMessage?.preview || '').trim();
-			return preview.length > 0;
+			const ts = c.lastMessage?.timestamp;
+			if ((c.kind === 'group') || (c.type === 'group')) return true;
+			// keep if has preview or has a timestamp (newly created direct with empty preview)
+			return preview.length > 0 || !!ts;
 		});
 
 		// For direct conversations without a title, try to fetch a recent message to derive the partner's name.
@@ -106,6 +109,28 @@ export const getMyConversations = async (userId, options = {}) => {
 				} catch (err) {
 					// ignore errors and keep existing name
 					console.warn('Could not derive name for conversation', c.conversationId, err);
+				}
+			}));
+		}
+
+		// For group conversations, enrich with last sender name for the preview
+		const groupsWithPreview = filtered.filter(c => (c.kind === 'group' || c.type === 'group'));
+		if (groupsWithPreview.length > 0) {
+			await Promise.all(groupsWithPreview.map(async (c) => {
+				try {
+					const resp = await instance.get(`/conversations/${c.conversationId}`, { params: { limit: 1 } });
+					const msgs = resp?.data?.messages || [];
+					const last = msgs.length > 0 ? msgs[msgs.length - 1] : null;
+					if (last) {
+						c.lastMessage = c.lastMessage || {};
+						c.lastMessage.senderName = last.senderName || (last.sender && last.sender.name) || null;
+						// if preview empty but message has text, fill it for display
+						if (!c.lastMessage.preview && (last.text || last.preview)) {
+							c.lastMessage.preview = last.text || last.preview;
+						}
+					}
+				} catch (err) {
+					console.warn('Could not fetch last sender for group', c.conversationId, err);
 				}
 			}));
 		}

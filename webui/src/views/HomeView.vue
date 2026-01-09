@@ -184,12 +184,16 @@ export default {
       this.$refs.forwardModal.open();
     },
     handleConversationEmpty(conversationId) {
-      // Remove the conversation locally when it becomes empty
+      // Keep empty groups visible; remove empty directs only
+      const conv = this.conversations.find(c => c.conversationId === conversationId);
+      if (conv && (conv.kind === 'group' || conv.type === 'group')) {
+        return;
+      }
+
       this.conversations = this.conversations.filter(
         (c) => c.conversationId !== conversationId
       );
 
-      // If the emptied conversation was selected, clear the selection
       if (this.selectedConversation && this.selectedConversation.conversationId === conversationId) {
         this.selectedConversation = null;
       }

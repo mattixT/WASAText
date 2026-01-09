@@ -43,10 +43,10 @@ export default {
 		};
 	},
 	methods: {
-	  startPolling() {
+	startPolling() {
 		this.stopPolling();
-		this.poller = setInterval(() => this.getMessages(true), 4000);
-	  },
+		this.poller = setInterval(() => this.getMessages('poll', true), 4000);
+	},
 	  stopPolling() {
 		if (this.poller) {
 			clearInterval(this.poller);
@@ -111,7 +111,12 @@ export default {
         console.error("Error sending reply message:", error);
       }
 		},
-		async getMessages(silent = false) {
+		async getMessages(reason = 'fetch', silent = false) {
+			// backward compatibility: if first arg is boolean, treat as silent flag
+			if (typeof reason === 'boolean') {
+				silent = reason;
+				reason = 'fetch';
+			}
 			try {
 				const conversationId = this.conversation.conversationId;
 				const userId = localStorage.getItem("userId");
@@ -130,7 +135,8 @@ export default {
 
 				// Scroll to the bottom after fetching the messages
 				this.scrollToBottom();
-				if (this.messages.length === 0) {
+				// Emit empty only when triggered by a delete flow, not on initial open or polling
+				if (this.messages.length === 0 && reason === 'delete') {
 					this.$emit('conversation-empty', conversationId);
 				}
 				if (!silent) this.$emit('message-sent');
@@ -231,7 +237,7 @@ export default {
 		conversation: {
 		handler(newConversation) {
 			this.localConversation = { ...newConversation };
-			this.getMessages(true); // Fetch messages for the new conversation (silent emit)
+			this.getMessages('switch', true); // Fetch messages for the new conversation (silent emit)
 			this.startPolling();
 		},
 		immediate: true, // Run the handler immediately after mounting
@@ -277,7 +283,7 @@ export default {
 			:key="message.id"
 			:message="message"
 			:conversation-id="conversation.conversationId"
-			@message-deleted="getMessages"
+			@message-deleted="getMessages('delete')"
 			@message-reply="handleReply"
   			@message-forward="handleForward"
 			@add-comment="getMessages"

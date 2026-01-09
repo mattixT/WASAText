@@ -31,7 +31,10 @@ func (db *appdbimpl) ListConversations(userID int, limit int, offset int) ([]Con
 	FROM conversations c
 	JOIN conversation_members m ON m.conversation_id = c.id
 	WHERE m.user_id = ?
-	  AND COALESCE(TRIM(c.last_snippet), '') <> ''
+	  AND (
+	    c.kind = 'group' -- keep groups even if empty
+	    OR (COALESCE(TRIM(c.last_snippet), '') <> '' AND c.last_message_at IS NOT NULL) -- direct with content
+	  )
 	ORDER BY c.last_message_at DESC
 	LIMIT ? OFFSET ?`
 
@@ -169,7 +172,8 @@ func (db *appdbimpl) CreateDirectConversation(userID1 int, userID2 int) (string,
 	`
 	err := db.c.QueryRow(query, userID1, userID2).Scan(&existingConvID)
 	if err == nil {
-		// conversation already exists
+		// conversation already exists: refresh preview metadata so it surfaces again
+		_, _ = db.c.Exec(`UPDATE conversations SET last_message_at = datetime('now'), last_snippet = '[new conversation]' WHERE id = ?`, existingConvID)
 		return existingConvID, nil
 	}
 	if !errors.Is(err, sql.ErrNoRows) {
@@ -196,10 +200,10 @@ func (db *appdbimpl) CreateDirectConversation(userID1 int, userID2 int) (string,
 	}
 	defer func() { _ = tx.Rollback() }()
 
-	// insert conversation
+	// insert conversation with a placeholder snippet so it appears in lists
 	_, err = tx.Exec(`
 		INSERT INTO conversations (id, kind, title, last_message_at, last_snippet)
-		VALUES (?, ?, '', datetime('now'), '')
+		VALUES (?, ?, '', datetime('now'), '[new conversation]')
 	`, convID, ConversationKindDirect)
 	if err != nil {
 		return "", err
@@ -235,7 +239,7 @@ func (db *appdbimpl) CreateGroupConversation(creatorID int, groupName string, me
 	// insert conversation
 	_, err = tx.Exec(`
 		INSERT INTO conversations (id, kind, title, last_message_at, last_snippet)
-		VALUES (?, ?, ?, datetime('now'), '')
+		VALUES (?, ?, ?, datetime('now'), '[new group]')
 	`, convID, ConversationKindGroup, groupName)
 	if err != nil {
 		return "", err

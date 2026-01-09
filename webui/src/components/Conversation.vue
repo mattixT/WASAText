@@ -53,20 +53,27 @@
 	  getLastMessagePreview(conversation) {
 		if (conversation.lastMessage) {
 			const lastMessage = conversation.lastMessage;
-						// If there's no textual preview, it may be a media message or there may be no messages yet.
-						if (!lastMessage.preview) {
-							// If we have a timestamp, assume it's a media (photo) message and show the photo placeholder.
-							if (lastMessage.timestamp) {
-								return "📸 Photo message";
-							}
-							// Otherwise it's an empty/fresh conversation with no messages yet.
-							return 'No message yet';
-						}
-			// Truncate the preview if it's longer than 28 characters
-			if (lastMessage.preview.length > 28) {
-				return lastMessage.preview.substring(0, 28) + '...';
+			const isGroup = conversation.kind === 'group' || conversation.type === 'group';
+			const senderPrefix = isGroup && lastMessage.senderName ? `${lastMessage.senderName}: ` : '';
+			// If there's no textual preview, decide what to show
+			if (!lastMessage.preview) {
+				// For groups with no messages, prefer a neutral placeholder
+				if (isGroup) {
+					return `${senderPrefix}No message yet`.trim();
+				}
+				// If we have a timestamp, assume it's a media (photo) message and show the photo placeholder.
+				if (lastMessage.timestamp) {
+					return `${senderPrefix}📸 Photo message`;
+				}
+				// Otherwise it's an empty/fresh conversation with no messages yet.
+				return `${senderPrefix}No message yet`.trim();
 			}
-			return lastMessage.preview;
+			// Truncate the preview if it's longer than 28 characters
+			let text = lastMessage.preview;
+			if (text.length > 28) {
+				text = text.substring(0, 28) + '...';
+			}
+			return `${senderPrefix}${text}`.trim();
 		}
 		return 'No message yet';
 	  },
