@@ -34,10 +34,11 @@
               <div class="d-flex align-items-center">
                 <div class="user-photo me-3">
                   <img
-                    v-if="user.photoUrl || user.photo"
-                    :src="user.photoUrl ? user.photoUrl : `data:image/png;base64,${user.photo}`"
+                    v-if="(user.photoUrl && !user._photoBroken) || user.photo"
+                    :src="user.photoUrl ? makeFullUrl(user.photoUrl) : `data:image/png;base64,${user.photo}`"
                     alt="User Photo"
                     class="img-fluid"
+                    @error.stop="onUserPhotoError(user)"
                   />
                   <i
                     v-else
@@ -76,7 +77,7 @@
 </template>
   
   <script>
-  import { searchUsers } from "@/services/axios";
+  import { searchUsers, makeFullUrl } from "@/services/axios";
   
   export default {
     data() {
@@ -89,6 +90,10 @@
       };
     },
     methods: {
+      makeFullUrl,
+      onUserPhotoError(user) {
+        if (user) user._photoBroken = true;
+      },
       open() {
         const modal = new bootstrap.Modal(this.$refs.modal);
         modal.show();

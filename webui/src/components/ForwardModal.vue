@@ -26,7 +26,18 @@
               @click="selectConversation(conversation)"
               style="cursor: pointer;"
             >
-              <div>{{ conversation.name }}</div>
+              <div class="d-flex align-items-center">
+                <img
+                  v-if="(conversation.photoUrl && !conversation._photoBroken) || conversation.photo"
+                  :src="conversation.photoUrl ? makeFullUrl(conversation.photoUrl) : `data:image/png;base64,${conversation.photo}`"
+                  alt="Conversation photo"
+                  class="rounded-circle me-2"
+                  style="width: 36px; height: 36px; object-fit: cover;"
+                  @error.stop="onConversationPhotoError(conversation)"
+                />
+                <i v-else class="bi bi-person-circle me-2" style="font-size: 32px;"></i>
+                <span>{{ conversation.name }}</span>
+              </div>
             </li>
           </div>
           <hr>
@@ -49,7 +60,18 @@
               @click="selectUser(user)"
               style="cursor: pointer;"
             >
-              <div>{{ user.name }}</div>
+              <div class="d-flex align-items-center">
+                <img
+                  v-if="(user.photoUrl && !user._photoBroken) || user.photo"
+                  :src="user.photoUrl ? makeFullUrl(user.photoUrl) : `data:image/png;base64,${user.photo}`"
+                  alt="User photo"
+                  class="rounded-circle me-2"
+                  style="width: 36px; height: 36px; object-fit: cover;"
+                  @error.stop="onUserPhotoError(user)"
+                />
+                <i v-else class="bi bi-person-circle me-2" style="font-size: 32px;"></i>
+                <span>{{ user.name }}</span>
+              </div>
             </li>
           </div>
         </div>
@@ -72,7 +94,7 @@
 </template>
 
 <script>
-import { getMyConversations, forwardMessage, searchUsers, addConversation, getConversation } from "@/services/axios";
+import { getMyConversations, forwardMessage, searchUsers, addConversation, getConversation, makeFullUrl } from "@/services/axios";
 
 export default {
   props: {
@@ -96,6 +118,14 @@ export default {
     };
   },
   methods: {
+    makeFullUrl,
+    onConversationPhotoError(conv) {
+      // hide broken image and show fallback icon
+      if (conv) conv._photoBroken = true;
+    },
+    onUserPhotoError(user) {
+      if (user) user._photoBroken = true;
+    },
     open() {
       const modal = new bootstrap.Modal(this.$refs.modal);
       modal.show();

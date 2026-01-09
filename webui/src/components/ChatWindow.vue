@@ -1,5 +1,5 @@
 <script>
-import { getConversation, sendMessage, leaveGroup, replyMessage, setGroupPhoto } from "@/services/axios";
+import { getConversation, sendMessage, leaveGroup, replyMessage, setGroupPhoto, makeFullUrl } from "@/services/axios";
 import Message from './Message.vue';
 
 export default {
@@ -31,6 +31,13 @@ export default {
 			}
 			// fallback to conversation title or generic label
 			return conv.title || conv.name || 'Conversation';
+		},
+		headerPhotoSrc() {
+			const conv = this.localConversation || this.conversation || {};
+			if (this.headerPhotoBroken || conv._photoBroken) return null;
+			if (conv.photo) return `data:image/png;base64,${conv.photo}`;
+			if (conv.photoUrl) return this.makeFullUrl(conv.photoUrl);
+			return null;
 		}
 	},
 	data() {
@@ -41,9 +48,15 @@ export default {
 			selectedMediaFile: null,
 			localConversation: { ...this.conversation },
 			poller: null,
+			headerPhotoBroken: false,
 		};
 	},
 	methods: {
+	makeFullUrl,
+	onHeaderPhotoError() {
+		this.headerPhotoBroken = true;
+		if (this.localConversation) this.localConversation._photoBroken = true;
+	},
 	startPolling() {
 		this.stopPolling();
 		this.poller = setInterval(() => this.getMessages('poll', true), 4000);
@@ -204,6 +217,7 @@ export default {
 					const response = await setGroupPhoto(userId, groupId, file)
 					// Update the group photo (server returns photoUrl)
 					this.localConversation.photoUrl = response.photoUrl || response.photo;
+					this.headerPhotoBroken = false;
 
 					this.$emit('change-group-photo');
 					console.log("Group photo updated successfully!");
@@ -230,6 +244,7 @@ export default {
 		conversation: {
 		handler(newConversation) {
 			this.localConversation = { ...newConversation };
+			this.headerPhotoBroken = false;
 			this.getMessages('switch', true); // Fetch messages for the new conversation (silent emit)
 			this.startPolling();
 		},
@@ -255,7 +270,18 @@ export default {
 	<div class="d-flex flex-column h-100">
 		<!-- Header -->
 		<div class="d-flex justify-content-between align-items-center p-3 border-bottom">
-			<h5 class="mb-0">{{ headerName }}</h5>
+			<div class="d-flex align-items-center gap-2">
+				<img
+					v-if="headerPhotoSrc"
+					:src="headerPhotoSrc"
+					alt="Conversation photo"
+					class="rounded-circle"
+					style="width: 40px; height: 40px; object-fit: cover;"
+					@error.stop="onHeaderPhotoError"
+				/>
+				<i v-else class="bi bi-person-circle text-secondary" style="font-size: 32px;"></i>
+				<h5 class="mb-0">{{ headerName }}</h5>
+			</div>
 
 			<!-- Group buttons -->
 			<div v-if="(conversation.type === 'group') || (conversation.kind === 'group')">
