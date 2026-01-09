@@ -23,6 +23,7 @@ export default {
       username: localStorage.getItem("username"),
       userPhoto: localStorage.getItem("userPhoto"),
       groupChangeName: null,
+      conversationsPoller: null,
     };
   },
   computed: {
@@ -33,8 +34,27 @@ export default {
   mounted() {
     this.setUserPhoto(this.username);
     this.refresh();
+    this.startConversationsPolling();
+    document.addEventListener('visibilitychange', this.handleVisibilityChange);
   },
   methods: {
+    startConversationsPolling() {
+      this.stopConversationsPolling();
+      this.conversationsPoller = setInterval(() => this.refresh(), 8000);
+    },
+    stopConversationsPolling() {
+      if (this.conversationsPoller) {
+        clearInterval(this.conversationsPoller);
+        this.conversationsPoller = null;
+      }
+    },
+    handleVisibilityChange() {
+      if (document.hidden) {
+        this.stopConversationsPolling();
+      } else {
+        this.startConversationsPolling();
+      }
+    },
     async refresh() {
 		  this.loading = true;
       this.errormsg = null;
@@ -266,6 +286,10 @@ export default {
 
       this.$router.push("/login");
     },
+  },
+  beforeUnmount() {
+    this.stopConversationsPolling();
+    document.removeEventListener('visibilitychange', this.handleVisibilityChange);
   },
 };
 </script>

@@ -39,9 +39,27 @@ export default {
 			messages: [],
 			replyTo: null,
 			localConversation: { ...this.conversation },
+			poller: null,
 		};
 	},
 	methods: {
+	  startPolling() {
+		this.stopPolling();
+		this.poller = setInterval(() => this.getMessages(true), 4000);
+	  },
+	  stopPolling() {
+		if (this.poller) {
+			clearInterval(this.poller);
+			this.poller = null;
+		}
+	  },
+	  handleVisibilityChange() {
+		if (document.hidden) {
+		  this.stopPolling();
+		} else {
+		  this.startPolling();
+		}
+	  },
 	  async sendNewMessage() {
 	  if (this.newMessage.trim()) {
 		try {
@@ -66,7 +84,7 @@ export default {
 		  this.newMessage = "";
 
 		  // Emit event to parent to refresh the conversations
-		  this.$emit('message-sent');
+		this.$emit('message-sent');
 		  } catch (error) {
 		  	console.error("Error sending message:", error);
 		  }
@@ -93,7 +111,7 @@ export default {
         console.error("Error sending reply message:", error);
       }
 		},
-		async getMessages() {
+		async getMessages(silent = false) {
 			try {
 				const conversationId = this.conversation.conversationId;
 				const userId = localStorage.getItem("userId");
@@ -112,7 +130,7 @@ export default {
 
 				// Scroll to the bottom after fetching the messages
 				this.scrollToBottom();
-				this.$emit('message-sent');
+				if (!silent) this.$emit('message-sent');
 			} catch (error) {
 				console.error("Error fetching messages:", error);
 			}
@@ -210,17 +228,24 @@ export default {
 		conversation: {
 		handler(newConversation) {
 			this.localConversation = { ...newConversation };
-			this.getMessages(); // Fetch messages for the new conversation
+			this.getMessages(true); // Fetch messages for the new conversation (silent emit)
+			this.startPolling();
 		},
 		immediate: true, // Run the handler immediately after mounting
 		},
 	},
 	mounted() {
-		this.getMessages();
+			this.getMessages();
+			this.startPolling();
+		document.addEventListener('visibilitychange', this.handleVisibilityChange);
 	},
 	updated() {
     	this.scrollToBottom();
   	},
+	  beforeUnmount() {
+		this.stopPolling();
+	document.removeEventListener('visibilitychange', this.handleVisibilityChange);
+	  },
 };
 </script>
 

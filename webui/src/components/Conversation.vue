@@ -5,14 +5,14 @@
 	  @click="selectConversation"
 	>
 	  <div class="d-flex align-items-center">
-		<!-- Profile Photo or Group Icon -->
-		<img
-		  v-if="conversation.photoUrl || conversation.photo"
-		  :src="conversation.photoUrl ? conversation.photoUrl : `data:image/png;base64,${conversation.photo}`"
-		  alt="Profile Photo"
-		  class="rounded-circle me-3"
-		  style="width: 40px; height: 40px; object-fit: cover;"
-		/>
+			<!-- Profile Photo or Group Icon -->
+			<img
+			  v-if="conversation.photoUrl || conversation.photo"
+			  :src="conversation.photoUrl ? makeFullUrl(conversation.photoUrl) : `data:image/png;base64,${conversation.photo}`"
+			  alt="Profile Photo"
+			  class="rounded-circle me-3"
+			  style="width: 40px; height: 40px; object-fit: cover;"
+			/>
 		<i v-else class="bi bi-person-circle me-3" style="font-size: 30px;"></i>
 		
 		<div>
@@ -31,8 +31,10 @@
 	</li>
   </template>
   
-  <script>
-  export default {
+	<script>
+	import { makeFullUrl } from "@/services/axios";
+
+	export default {
 	props: {
 	  conversation: {
 		type: Object,
@@ -44,6 +46,7 @@
 	  },
 	},
 	methods: {
+	  makeFullUrl,
 	  selectConversation() {
 		this.$emit("select", this.conversation);
 	  },
