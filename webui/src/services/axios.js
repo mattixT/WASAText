@@ -147,6 +147,18 @@ export const getConversation = async (userId, conversationId, params = {}) => {
 		throw error;
 	}
 };
+
+// Retrieve messages of a conversation (supports limit & before)
+export const getConversationMessages = async (userId, conversationId, options = {}) => {
+	setAuthHeader(userId);
+	try {
+		const response = await instance.get(`/conversations/${conversationId}/messages`, { params: options });
+		return response?.data?.messages || response?.data || [];
+	} catch (error) {
+		console.error('Error fetching conversation messages:', error);
+		throw error;
+	}
+};
   
   	// Send a message (text or photo) to a conversation
 	export const sendMessage = async (userId, conversationId, messageContent) => {
@@ -396,18 +408,16 @@ export const getConversation = async (userId, conversationId, params = {}) => {
 		}
 	};
 
-	// Get all members of a group
-	export const getGroupMembers = async (userId, groupId) => {
+	// Get full group details (name, members, photo, metadata)
+	export const getGroup = async (userId, groupId) => {
 		setAuthHeader(userId);
 		try {
-		const response = await instance.get(`/conversations/${groupId}/members`);
-		return response.data || [];
+			const response = await instance.get(`/conversations/${groupId}/group`);
+			return response.data;
 		} catch (error) {
-		console.error('Error fetching group members:', error);
-		throw error;
+			console.error('Error fetching group details:', error);
+			throw error;
 		}
-};
-  
-  
+	};
 
 export default instance;

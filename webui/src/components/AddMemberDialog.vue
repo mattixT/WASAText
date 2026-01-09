@@ -62,7 +62,7 @@
   </template>
   
   <script>
-  import { searchUsers, getGroupMembers, addToGroup, makeFullUrl } from "@/services/axios";
+  import { searchUsers, getGroup, addToGroup, makeFullUrl } from "@/services/axios";
   
   export default {
     data() {
@@ -105,13 +105,13 @@
             return;
           }
           const allUsers = await searchUsers(this.userId, q);
-          const groupMembers = await getGroupMembers(this.userId, this.conversationId);
+          const group = await getGroup(this.userId, this.conversationId);
 
           // Build a set of member userIds (normalize fields)
           const memberIds = new Set();
-          if (Array.isArray(groupMembers)) {
-            groupMembers.forEach(m => {
-              const mid = m.userId || m.id || m.UserId || (m.name ? ('u_' + m.name) : null);
+          if (group && Array.isArray(group.members)) {
+            group.members.forEach(m => {
+              const mid = m.id || m.userId || m.UserId || (m.name ? ('u_' + m.name) : null);
               if (mid) memberIds.add(String(mid));
             });
           }

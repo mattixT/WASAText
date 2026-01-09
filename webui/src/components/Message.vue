@@ -1,17 +1,17 @@
 <!-- Message.vue -->
 <template>
   <div class="mb-3 position-relative d-flex border rounded"
-    :class="{ 'justify-content-end': (message.sender && message.sender.userId ? message.sender.userId.replace(/^u_/, '') === userId : false) }"
+    :class="{ 'justify-content-end': (localMessage.sender && localMessage.sender.userId ? localMessage.sender.userId.replace(/^u_/, '') === userId : false) }"
     @click="handleClick">
     <div class="d-flex flex-column">
       <!-- Forwarded -->
-      <div v-if="message.type === 'forward'" class="text-muted fst-italic mb-2">
+      <div v-if="localMessage.type === 'forward'" class="text-muted fst-italic mb-2">
         <i class="bi bi-arrow-right me-2"></i>
         Forwarded
       </div>
 
       <!-- Reply to -->
-      <div v-if="message.type === 'reply' && replyMessage" class="mb-2">
+      <div v-if="localMessage.type === 'reply' && replyMessage" class="mb-2">
         <div class="text-muted">
           <i class="bi bi-reply me-2"></i>
           Reply to: <span class="fw-bold">{{ replyMessage.sender.name }}</span>
@@ -22,22 +22,22 @@
       </div>
 
       <!-- Sender Information -->
-      <div v-if="(message.sender && message.sender.userId ? message.sender.userId.replace(/^u_/, '') !== userId : true)"
-        class="fw-bold">{{ message.sender.name }}</div>
+      <div v-if="(localMessage.sender && localMessage.sender.userId ? localMessage.sender.userId.replace(/^u_/, '') !== userId : true)"
+        class="fw-bold">{{ localMessage.sender.name }}</div>
       
       <!-- Message Content (Text or Photo) -->
       <div>
-  <p class="mb-0" v-if="!message.mediaUrl && !message.photo">{{ message.text }}</p>
-  <img v-if="message.mediaUrl" :src="makeFullUrl(message.mediaUrl)" class="img-fluid" alt="Message Media" />
-  <img v-else-if="message.photo" :src="`data:image/png;base64,${message.photo}`" class="img-fluid" alt="Message Photo" />
+  <p class="mb-0" v-if="!localMessage.mediaUrl && !localMessage.photo">{{ localMessage.text }}</p>
+  <img v-if="localMessage.mediaUrl" :src="makeFullUrl(localMessage.mediaUrl)" class="img-fluid" alt="Message Media" />
+  <img v-else-if="localMessage.photo" :src="`data:image/png;base64,${localMessage.photo}`" class="img-fluid" alt="Message Photo" />
       </div>
 
       <!-- Message Status (Checkmarks) -->
       <div class="d-flex align-items-center">
-        <small class="text-muted me-2">{{ formatTimestamp(message.timestamp) }}</small>
-        <span v-if="message.sender.userId == userId">
-          <i v-if="message.status === 'read'" class="bi bi-check-all text-primary"></i>
-          <i v-else-if="message.status === 'received'" class="bi bi-check"></i>
+        <small class="text-muted me-2">{{ formatTimestamp(localMessage.timestamp) }}</small>
+        <span v-if="localMessage.sender.userId == userId">
+          <i v-if="localMessage.status === 'read'" class="bi bi-check-all text-primary"></i>
+          <i v-else-if="localMessage.status === 'received'" class="bi bi-check"></i>
           <i v-else class="bi bi-check"></i>
         </span>
       </div>
@@ -63,7 +63,7 @@
       <button class="btn btn-light btn-sm d-flex align-items-center mb-1" @click.stop="forward">
         <i class="bi bi-arrow-right me-2"></i> Forward
       </button>
-      <button v-if="message.sender.userId == userId"
+      <button v-if="localMessage.sender.userId == userId"
         class="btn btn-light btn-sm d-flex align-items-center" @click.stop="deleteMessage">
         <i class="bi bi-trash me-2"></i> Delete
       </button>
@@ -114,6 +114,7 @@
     },
     data() {
       return {
+        localMessage: {},
         showOptions: false,
         showReactionsMenu: false,
         menuPosition: { x: 0, y: 0 },
@@ -153,7 +154,7 @@
       async addReaction(emoji) {
         try {
           console.log("Adding reaction:", emoji);
-          const response = await commentMessage(this.userId, this.conversationId, this.message.id, emoji);
+          const response = await commentMessage(this.userId, this.conversationId, this.localMessage.id, emoji);
           // response should be the created reaction object; update local message.comments so UI updates immediately
           const created = response && (response.id || response.reactionId) ? response : null;
           if (created) {
@@ -163,8 +164,8 @@
               content: created.emoji || created.content || emoji,
               sender: { userId: created.userId || created.user?.userId || (this.userId ? 'u_' + this.userId : null), name: created.userName || created.user?.name || localStorage.getItem('username') }
             };
-            this.message.comments = this.message.comments || [];
-            this.message.comments.push(newComment);
+            this.localMessage.comments = this.localMessage.comments || [];
+            this.localMessage.comments.push(newComment);
           }
           this.$emit('add-comment');
           this.gatherReactions();
@@ -174,15 +175,15 @@
         }
       },
       reply() {
-        this.$emit('message-reply', this.message);
+        this.$emit('message-reply', this.localMessage);
       },
       forward() {
-        this.$emit('message-forward', this.message);
+        this.$emit('message-forward', this.localMessage);
       },
       async deleteMessage() {
         try {
-          console.log("Deleting message:", this.message);
-          const response = await deleteMessage(this.userId, this.conversationId, this.message.id);
+          console.log("Deleting message:", this.localMessage);
+          const response = await deleteMessage(this.userId, this.conversationId, this.localMessage.id);
 
           this.$emit('message-deleted');
         } catch (error) {
@@ -190,16 +191,16 @@
 			  }
       },
       findReplyMessage() {
-        if (this.message.type === 'reply' && this.message.replyToMessageId) {
+        if (this.localMessage.type === 'reply' && this.localMessage.replyToMessageId) {
           // Search the reply message
-          this.replyMessage = this.messages.find(msg => msg.id == this.message.replyToMessageId);
+          this.replyMessage = this.messages.find(msg => msg.id == this.localMessage.replyToMessageId);
         }
       },
       gatherReactions() {
         // Build grouped reactions: { emoji, count, users: [names], reactedByMe }
-        if (this.message.comments && Array.isArray(this.message.comments)) {
+        if (this.localMessage.comments && Array.isArray(this.localMessage.comments)) {
           const groups = {};
-          this.message.comments.forEach(comment => {
+          this.localMessage.comments.forEach(comment => {
             const emoji = comment.content || comment.emoji || '';
             if (!emoji) return;
             const uid = comment.sender && comment.sender.userId ? String(comment.sender.userId).replace(/^u_/, '') : '';
@@ -211,7 +212,7 @@
           });
           this.reactions = Object.keys(groups).map(k => groups[k]);
           // overall flag whether user has any reaction on this message
-          this.hasCommented = this.message.comments.some((comment) => {
+          this.hasCommented = this.localMessage.comments.some((comment) => {
             const sid = comment && comment.sender && comment.sender.userId ? String(comment.sender.userId).replace(/^u_/, '') : '';
             return sid === String(this.userId);
           });
@@ -222,16 +223,16 @@
       },
       async uncomment() {
         try {
-          const comment = this.message.comments && Array.isArray(this.message.comments) ? this.message.comments.find((comment) => {
+          const comment = this.localMessage.comments && Array.isArray(this.localMessage.comments) ? this.localMessage.comments.find((comment) => {
             const sid = comment && comment.sender && comment.sender.userId ? String(comment.sender.userId).replace(/^u_/, '') : '';
             return sid === String(this.userId);
           }) : null;
           if (comment) {
             console.log("Comment removing", comment.content);
-            await uncommentMessage(this.userId, this.conversationId, this.message.id, comment.commentId || comment.id);
+            await uncommentMessage(this.userId, this.conversationId, this.localMessage.id, comment.commentId || comment.id);
 
             // remove locally so UI updates immediately
-            this.message.comments = this.message.comments.filter(c => (c.commentId || c.id) !== (comment.commentId || comment.id));
+            this.localMessage.comments = this.localMessage.comments.filter(c => (c.commentId || c.id) !== (comment.commentId || comment.id));
             this.$emit('remove-comment');
             this.showOptions = false;
             this.gatherReactions();
@@ -244,6 +245,9 @@
     mounted() {
       const userId = localStorage.getItem("userId");
       this.userId = userId;
+
+      // initialize local copy to avoid mutating the prop directly
+      this.localMessage = JSON.parse(JSON.stringify(this.message || {}));
 
       this.findReplyMessage();
       this.gatherReactions();
@@ -263,6 +267,16 @@
         deep: true,
         immediate: true,
       },
+      message: {
+        handler(newVal) {
+          // keep local copy in sync when parent changes
+          this.localMessage = JSON.parse(JSON.stringify(newVal || {}));
+          this.findReplyMessage();
+          this.gatherReactions();
+        },
+        deep: true,
+        immediate: true,
+      }
     },
   };
   </script>
