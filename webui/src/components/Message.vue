@@ -1,9 +1,9 @@
 <!-- Message.vue -->
 <template>
-  <div class="mb-3 position-relative d-flex border rounded"
-    :class="{ 'justify-content-end': (localMessage.sender && localMessage.sender.userId ? localMessage.sender.userId.replace(/^u_/, '') === userId : false) }"
-    @click="handleClick">
-    <div class="d-flex flex-column">
+  <div class="mb-3 message-container d-flex" :class="{ 'justify-content-end': isMine }">
+    <div class="message-bubble position-relative"
+      :class="[ isMine ? 'ms-auto align-self-end own-bubble' : 'other-bubble' ]">
+
       <!-- Forwarded -->
       <div v-if="localMessage.type === 'forward'" class="text-muted fst-italic mb-2">
         <i class="bi bi-arrow-right me-2"></i>
@@ -27,9 +27,9 @@
       
       <!-- Message Content (Text or Photo) -->
       <div>
-  <p class="mb-0" v-if="!localMessage.mediaUrl && !localMessage.photo">{{ localMessage.text }}</p>
-  <img v-if="localMessage.mediaUrl" :src="makeFullUrl(localMessage.mediaUrl)" class="img-fluid" alt="Message Media" />
-  <img v-else-if="localMessage.photo" :src="`data:image/png;base64,${localMessage.photo}`" class="img-fluid" alt="Message Photo" />
+        <p class="mb-0" v-if="!localMessage.mediaUrl && !localMessage.photo">{{ localMessage.text }}</p>
+        <img v-if="localMessage.mediaUrl" :src="makeFullUrl(localMessage.mediaUrl)" class="img-fluid" alt="Message Media" />
+        <img v-else-if="localMessage.photo" :src="`data:image/png;base64,${localMessage.photo}`" class="img-fluid" alt="Message Photo" />
       </div>
 
       <!-- Message Status (Checkmarks) -->
@@ -49,47 +49,44 @@
           <small>{{ group.count }}</small>
         </span>
       </div>
-    </div>
 
-    <!-- Context menu -->
-    <div
-      v-if="showOptions"
-      class="position-absolute bg-white border rounded p-2"
-      :style="{ top: `${menuPosition.y}px`, left: `${menuPosition.x}px` }"
-    >
-      <button class="btn btn-light btn-sm d-flex align-items-center mb-1" @click.stop="reply">
-        <i class="bi bi-reply me-2"></i> Reply
-      </button>
-      <button class="btn btn-light btn-sm d-flex align-items-center mb-1" @click.stop="forward">
-        <i class="bi bi-arrow-right me-2"></i> Forward
-      </button>
-      <button v-if="localMessage.sender.userId == userId"
-        class="btn btn-light btn-sm d-flex align-items-center" @click.stop="deleteMessage">
-        <i class="bi bi-trash me-2"></i> Delete
-      </button>
-      <button v-if="!hasCommented" class="btn btn-light btn-sm d-flex align-items-center" @click.stop="toggleReactionsMenu">
-        <i class="bi bi-emoji-smile me-2"></i> Comment
-      </button>
-      <button v-if="hasCommented" class="btn btn-light btn-sm d-flex align-items-center" @click.stop="uncomment">
-        <i class="bi bi-x me-2"></i> Uncomment
-      </button>
-    </div>
+      <!-- Visible action buttons -->
+      <div class="mt-3 d-flex flex-wrap gap-2 action-buttons" :class="{ 'justify-content-end': isMine }">
+        <button class="btn btn-outline-secondary btn-sm" @click.stop="reply">
+          <i class="bi bi-reply me-1"></i> Reply
+        </button>
+        <button class="btn btn-outline-secondary btn-sm" @click.stop="forward">
+          <i class="bi bi-arrow-right me-1"></i> Forward
+        </button>
+        <button
+          class="btn btn-outline-secondary btn-sm"
+          @click.stop="hasCommented ? uncomment() : toggleReactionsMenu()"
+        >
+          <i :class="hasCommented ? 'bi bi-x me-1' : 'bi bi-emoji-smile me-1'"></i>
+          {{ hasCommented ? 'Remove reaction' : 'React' }}
+        </button>
+        <button v-if="localMessage.sender.userId == userId"
+          class="btn btn-outline-danger btn-sm" @click.stop="deleteMessage">
+          <i class="bi bi-trash me-1"></i> Delete
+        </button>
+      </div>
 
-    <!-- Reactions Menu -->
-    <div
-      v-if="showReactionsMenu"
-      class="position-absolute bg-white border rounded p-2 shadow"
-      :style="{ top: `${menuPosition.y}px`, left: `${menuPosition.x}px` }"
-    >
-      <span
-        v-for="emoji in emojis"
-        :key="emoji"
-        class="d-inline-flex align-items-center justify-content-center me-2 btn btn-outline-secondary p-2"
-        style="width: 2.5rem; height: 2.5rem; font-size: 1.5rem; transition: transform 0.2s ease;"
-        @click.stop="addReaction(emoji)"
+      <!-- Reactions Menu -->
+      <div
+        v-if="showReactionsMenu"
+        class="bg-white border rounded p-2 shadow mt-2"
       >
-        {{ emoji }}
-      </span>
+        <span
+          v-for="emoji in emojis"
+          :key="emoji"
+          class="d-inline-flex align-items-center justify-content-center me-2 btn btn-outline-secondary p-2"
+          style="width: 2.5rem; height: 2.5rem; font-size: 1.5rem; transition: transform 0.2s ease;"
+          @click.stop="addReaction(emoji)"
+        >
+          {{ emoji }}
+        </span>
+      </div>
+
     </div>
   </div>
 </template>
@@ -115,15 +112,18 @@
     data() {
       return {
         localMessage: {},
-        showOptions: false,
         showReactionsMenu: false,
-        menuPosition: { x: 0, y: 0 },
         userId: null,
         replyMessage: null,
-    emojis: ["😄", "😍", "😢", "👍", "👎"],
-    reactions: [],
-    hasCommented: false,
+        emojis: ["😄", "😍", "😢", "👍", "👎"],
+        reactions: [],
+        hasCommented: false,
       };
+    },
+    computed: {
+      isMine() {
+        return (this.localMessage.sender && this.localMessage.sender.userId ? this.localMessage.sender.userId.replace(/^u_/, '') === this.userId : false);
+      }
     },
     methods: {
       makeFullUrl,
@@ -131,25 +131,14 @@
         const date = new Date(timestamp);
         return date.toLocaleString();
       },
-      handleClick(event) {
-        // Display the context menu at the clicked position
-        this.showOptions = true;
-        this.showReactionsMenu = false;
-        this.menuPosition = {
-          x: event.offsetX,
-          y: event.offsetY,
-        };
-      },
       handleOutsideClick(event) {
         // Check if the click occurred outside the component
         if (!this.$el.contains(event.target)) {
-          this.showOptions = false;
           this.showReactionsMenu = false;
         }
       },
       toggleReactionsMenu() {
-        this.showReactionsMenu = true;
-        this.showOptions = false;
+        this.showReactionsMenu = !this.showReactionsMenu;
       },
       async addReaction(emoji) {
         try {
@@ -234,7 +223,6 @@
             // remove locally so UI updates immediately
             this.localMessage.comments = this.localMessage.comments.filter(c => (c.commentId || c.id) !== (comment.commentId || comment.id));
             this.$emit('remove-comment');
-            this.showOptions = false;
             this.gatherReactions();
           }
         } catch (error) {
@@ -282,38 +270,89 @@
   </script>
 
 <style scoped>
+.message-container {
+  width: 100%;
+}
 
-  .mb-3 {
-    padding: 10px;
-    border-radius: 8px;
-    transition: background-color 0.3s ease;
-  }
+.message-bubble {
+  padding: 10px 12px 8px;
+  border-radius: 18px;
+  background-color: #ffffff;
+  max-width: 75%;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.12);
+  border: 1px solid #e5e7eb;
+  position: relative;
+  transition: transform 0.15s ease, box-shadow 0.15s ease, background-color 0.15s ease;
+}
 
-  .mb-3:hover {
-    background-color: #c7d9ec;
-    cursor: pointer;
-  }
+.message-bubble:hover {
+  background-color: #f5f7fb;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.12);
+  transform: translateY(-1px);
+}
 
-  img {
-    max-width: 200px;
-    max-height: 200px;
-    object-fit: contain;
-  }
+.own-bubble {
+  background-color: #d9fdd3;
+}
 
-  .position-relative {
-    cursor: pointer;
-  }
+.own-bubble:hover {
+  background-color: #c6f3be;
+}
 
-  .position-absolute {
-    z-index: 1000;
-    min-width: 120px;
-    box-shadow: 0px 2px 6px rgba(0, 0, 0, 0.2);
-  }
+.other-bubble {
+  background-color: #ffffff;
+}
 
-  .btn-outline-secondary:hover {
-    background-color: #f0f0f0;
-    border-color: #ccc;
-    color: #000;
-  }
+.message-bubble::after {
+  content: '';
+  position: absolute;
+  width: 12px;
+  height: 12px;
+  top: 16px;
+  background: inherit;
+  transform: rotate(45deg);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.08);
+}
+
+.other-bubble::after {
+  left: -6px;
+  border-radius: 0 0 0 6px;
+  border-left: 1px solid #e5e7eb;
+  border-bottom: 1px solid #e5e7eb;
+}
+
+.own-bubble::after {
+  right: -6px;
+  border-radius: 0 0 6px 0;
+  border-top: 1px solid #b5dba3;
+  border-right: 1px solid #b5dba3;
+}
+
+img {
+  max-width: 220px;
+  max-height: 220px;
+  object-fit: contain;
+}
+
+.message-bubble p {
+  font-size: 0.95rem;
+  line-height: 1.4;
+  margin-bottom: 4px;
+}
+
+.message-bubble small {
+  color: #6b7280;
+}
+
+.action-buttons .btn {
+  padding: 4px 8px;
+  font-size: 0.85rem;
+}
+
+.btn-outline-secondary:hover {
+  background-color: #f0f0f0;
+  border-color: #ccc;
+  color: #000;
+}
 </style>
   
