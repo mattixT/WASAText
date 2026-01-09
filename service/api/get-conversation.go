@@ -64,6 +64,11 @@ func (rt *_router) getConversation(w http.ResponseWriter, r *http.Request, ps ht
 
 	// response
 	resp := map[string]interface{}{"messages": msgs}
+	// if conversation has become empty, also clear its preview metadata
+	if len(msgs) == 0 {
+		// attempt best-effort cleanup; ignore errors to avoid blocking response
+		_ = rt.db.ClearConversationPreview(convID)
+	}
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(http.StatusOK)
 	_ = json.NewEncoder(w).Encode(resp)

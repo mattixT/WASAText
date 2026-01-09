@@ -130,6 +130,9 @@ export default {
 
 				// Scroll to the bottom after fetching the messages
 				this.scrollToBottom();
+				if (this.messages.length === 0) {
+					this.$emit('conversation-empty', conversationId);
+				}
 				if (!silent) this.$emit('message-sent');
 			} catch (error) {
 				console.error("Error fetching messages:", error);

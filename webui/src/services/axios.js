@@ -77,8 +77,14 @@ export const getMyConversations = async (userId, options = {}) => {
 			unreadCount: c.unreadCount || 0,
 		}));
 
+		// Drop conversations with no content (all messages removed): no preview text
+		const filtered = mapped.filter(c => {
+			const preview = (c.lastMessage?.preview || '').trim();
+			return preview.length > 0;
+		});
+
 		// For direct conversations without a title, try to fetch a recent message to derive the partner's name.
-		const needsName = mapped.filter(c => (c.kind === 'direct' || c.kind === 'direct') && (!c.name || c.name === 'Conversation' || c.name.trim() === ''));
+		const needsName = filtered.filter(c => (c.kind === 'direct' || c.kind === 'direct') && (!c.name || c.name === 'Conversation' || c.name.trim() === ''));
 		if (needsName.length > 0) {
 			// fetch messages for these conversations in parallel
 			await Promise.all(needsName.map(async (c) => {
@@ -103,7 +109,7 @@ export const getMyConversations = async (userId, options = {}) => {
 				}
 			}));
 		}
-		return mapped;
+		return filtered;
 	} catch (error) {
 		console.error('Error fetching conversations:', error);
 		throw error;

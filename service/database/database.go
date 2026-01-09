@@ -63,6 +63,7 @@ type AppDatabase interface {
 	LeaveGroup(conversationID string, userID int) error                                       // leave a group conversation
 	SetGroupName(conversationID string, actorID int, name string) error                       // set/rename group conversation title
 	GetGroup(conversationID string, actorID int) (Group, error)                               // get group details for a conversation
+	ClearConversationPreview(conversationID string) error                                     // clear last_message_at/snippet for an empty conversation
 
 	// Message management
 	ListMessages(conversationID string, userID int, limit int, before *time.Time) ([]Message, error)                                // list of messages in a conversation

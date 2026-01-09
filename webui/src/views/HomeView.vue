@@ -183,6 +183,17 @@ export default {
       this.conversationIdToForward = conversationId;
       this.$refs.forwardModal.open();
     },
+    handleConversationEmpty(conversationId) {
+      // Remove the conversation locally when it becomes empty
+      this.conversations = this.conversations.filter(
+        (c) => c.conversationId !== conversationId
+      );
+
+      // If the emptied conversation was selected, clear the selection
+      if (this.selectedConversation && this.selectedConversation.conversationId === conversationId) {
+        this.selectedConversation = null;
+      }
+    },
     changeUsername() {
       this.$refs.changeUsernameDialog.open();
     },
@@ -330,7 +341,7 @@ export default {
         <ChatWindow v-if="selectedConversation" :conversation="selectedConversation" @message-sent="refresh"
           @leave-group="refreshAndDeselect" @add-member="handleAddMember"
           @message-forward="handleForwardMessage" @change-group-name="changeGroupName"
-          @change-group-photo="refresh"
+          @change-group-photo="refresh" @conversation-empty="handleConversationEmpty"
         />
         <div v-else class="h-100 d-flex align-items-center justify-content-center">
           <p class="text-muted">Select a conversation to view messages</p>

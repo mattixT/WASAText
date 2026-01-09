@@ -31,6 +31,7 @@ func (db *appdbimpl) ListConversations(userID int, limit int, offset int) ([]Con
 	FROM conversations c
 	JOIN conversation_members m ON m.conversation_id = c.id
 	WHERE m.user_id = ?
+	  AND COALESCE(TRIM(c.last_snippet), '') <> ''
 	ORDER BY c.last_message_at DESC
 	LIMIT ? OFFSET ?`
 
@@ -83,6 +84,13 @@ func (db *appdbimpl) ListConversations(userID int, limit int, offset int) ([]Con
 		return nil, err
 	}
 	return res, nil // return the array of conversation summaries
+}
+
+// ClearConversationPreview removes last_message_at and last_snippet metadata for a conversation.
+// Useful when all messages have been deleted so the conversation should be considered empty.
+func (db *appdbimpl) ClearConversationPreview(conversationID string) error {
+	_, err := db.c.Exec(`UPDATE conversations SET last_message_at = NULL, last_snippet = '' WHERE id = ?`, conversationID)
+	return err
 }
 
 // GetConversationSummary returns a single conversation summary for the given conversation ID and user.

@@ -35,7 +35,7 @@
       <!-- Message Status (Checkmarks) -->
       <div class="d-flex align-items-center">
         <small class="text-muted me-2">{{ formatTimestamp(localMessage.timestamp) }}</small>
-        <span v-if="localMessage.sender.userId == userId">
+        <span v-if="isMine">
           <i v-if="localMessage.status === 'read'" class="bi bi-check-all text-primary"></i>
           <i v-else-if="localMessage.status === 'received'" class="bi bi-check"></i>
           <i v-else class="bi bi-check"></i>
@@ -65,7 +65,7 @@
           <i :class="hasCommented ? 'bi bi-x me-1' : 'bi bi-emoji-smile me-1'"></i>
           {{ hasCommented ? 'Remove reaction' : 'React' }}
         </button>
-        <button v-if="localMessage.sender.userId == userId"
+        <button v-if="isMine"
           class="btn btn-outline-danger btn-sm" @click.stop="deleteMessage">
           <i class="bi bi-trash me-1"></i> Delete
         </button>
@@ -122,7 +122,11 @@
     },
     computed: {
       isMine() {
-        return (this.localMessage.sender && this.localMessage.sender.userId ? this.localMessage.sender.userId.replace(/^u_/, '') === this.userId : false);
+        const senderId = this.localMessage.sender && this.localMessage.sender.userId
+          ? String(this.localMessage.sender.userId).replace(/^u_/, '')
+          : null;
+        const me = this.userId ? String(this.userId).replace(/^u_/, '') : null;
+        return !!senderId && !!me && senderId === me;
       }
     },
     methods: {
@@ -171,6 +175,9 @@
       },
       async deleteMessage() {
         try {
+          const ok = window.confirm("Delete this message?");
+          if (!ok) return;
+
           console.log("Deleting message:", this.localMessage);
           const response = await deleteMessage(this.userId, this.conversationId, this.localMessage.id);
 

@@ -454,9 +454,9 @@ func (db *appdbimpl) RemoveReaction(messageID string, reactionID string, userID 
 
 // DeleteMessage removes a message if it was sent by the specified user.
 func (db *appdbimpl) DeleteMessage(messageID string, userID int) error {
-	// verify ownership
-	var exists int
-	err := db.c.QueryRow("SELECT 1 FROM messages WHERE id = ? AND sender_id = ? LIMIT 1", messageID, userID).Scan(&exists)
+	// verify ownership and fetch conversation id
+	var convID string
+	err := db.c.QueryRow("SELECT conversation_id FROM messages WHERE id = ? AND sender_id = ? LIMIT 1", messageID, userID).Scan(&convID)
 	if err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
 			return sql.ErrNoRows
@@ -470,6 +470,27 @@ func (db *appdbimpl) DeleteMessage(messageID string, userID int) error {
 	// delete message
 	if _, err := db.c.Exec("DELETE FROM messages WHERE id = ?", messageID); err != nil {
 		return err
+	}
+
+	// recompute last snippet/timestamp for the conversation
+	var lastText sql.NullString
+	var lastMedia sql.NullString
+	var lastAt sql.NullString
+	_ = db.c.QueryRow(`SELECT text, media_url, sent_at FROM messages WHERE conversation_id = ? ORDER BY sent_at DESC LIMIT 1`, convID).
+		Scan(&lastText, &lastMedia, &lastAt)
+
+	if lastAt.Valid {
+		// there is still at least one message
+		snippet := ""
+		if lastText.Valid && lastText.String != "" {
+			snippet = lastText.String
+		} else if lastMedia.Valid && lastMedia.String != "" {
+			snippet = "[media]"
+		}
+		_, _ = db.c.Exec(`UPDATE conversations SET last_message_at = ?, last_snippet = ? WHERE id = ?`, lastAt.String, snippet, convID)
+	} else {
+		// no messages left, clear metadata
+		_, _ = db.c.Exec(`UPDATE conversations SET last_message_at = NULL, last_snippet = '' WHERE id = ?`, convID)
 	}
 	return nil
 }
