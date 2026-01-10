@@ -25,18 +25,17 @@
 
 <template>
   <div>
-    <div class="d-flex justify-content-between align-items-center p-3 border-bottom">
-      <h2 class="h5">Conversations</h2>
-      <div class="d-flex">
-        <button class="btn btn-sm btn-outline-secondary me-2" @click="$emit('refresh')">
-          <i class="bi bi-arrow-clockwise"></i>
+    <div class="d-grid gap-2">
+        <button class="btn btn-primary w-100" @click="$emit('search')">
+          <i class="bi bi-search me-2"></i> Start a new direct chat
         </button>
-        <button class="btn btn-sm btn-outline-primary me-2" @click="$emit('search')">
-          <i class="bi bi-search"></i>
+        <button class="btn btn-success w-100" @click="$emit('new')">
+          <i class="bi bi-people-fill me-2"></i> Create group
         </button>
-        <button class="btn btn-sm btn-outline-success" @click="$emit('new')">
-          <i class="bi bi-plus-circle"></i>
-        </button>
+      </div>
+    <div class="p-3 border-bottom bg-light">
+      <div class="d-flex justify-content-between align-items-center mb-2">
+        <h2 class="h5 mb-0">Chats</h2>
       </div>
     </div>
     <ul class="list-group list-group-flush">
