@@ -32,6 +32,7 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
+	"path/filepath"
 	"syscall"
 
 	"github.com/ardanlabs/conf"
@@ -83,7 +84,14 @@ func run() error {
 
 	// Start Database
 	logger.Println("initializing database support")
-	dbconn, err := sql.Open("sqlite3", cfg.DB.Filename+"?_busy_timeout=5000&_journal_mode=WAL")
+	dbPath := cfg.DB.Filename
+	logger.Infof("DB file: %s", dbPath)
+	// Ensure parent directory exists (important in Docker)
+	if err := os.MkdirAll(filepath.Dir(dbPath), 0755); err != nil {
+		logger.WithError(err).Error("error creating DB directory")
+		return fmt.Errorf("creating DB directory: %w", err)
+	}
+	dbconn, err := sql.Open("sqlite3", dbPath+"?_busy_timeout=5000&_journal_mode=WAL")
 	if err != nil {
 		logger.WithError(err).Error("error opening SQLite DB")
 		return fmt.Errorf("opening SQLite: %w", err)
