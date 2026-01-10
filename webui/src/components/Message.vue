@@ -44,9 +44,20 @@
 
       <!-- Reactions: show grouped emoji + count, highlight if current user reacted -->
       <div v-if="reactions.length" class="mt-2 d-flex align-items-center">
-        <span v-for="group in reactions" :key="group.emoji" class="me-2 badge bg-light border" :class="{ 'bg-primary text-white': group.reactedByMe }" style="cursor: pointer; padding: .35rem .6rem;">
+        <span
+          v-for="group in reactions"
+          :key="group.emoji"
+          class="me-2 badge bg-light border"
+          :class="{ 'bg-primary text-white': group.reactedByMe }"
+          :title="reactionTitle(group)"
+          aria-label="Reaction authors"
+          style="cursor: pointer; padding: .35rem .6rem;"
+        >
           <span class="me-1">{{ group.emoji }}</span>
           <small>{{ group.count }}</small>
+          <small v-if="group.users && group.users.length" class="d-block text-muted" style="font-size: 0.7rem; line-height: 1;">
+            {{ reactionTitle(group) }}
+          </small>
         </span>
       </div>
 
@@ -159,6 +170,15 @@
             };
             this.localMessage.comments = this.localMessage.comments || [];
             this.localMessage.comments.push(newComment);
+            // keep a normalized reactions array for displaying authors
+            const newReaction = {
+              reactionId: created.id || created.reactionId || null,
+              emoji: created.emoji || emoji,
+              userId: created.userId || created.user?.userId || (this.userId ? 'u_' + this.userId : null),
+              userName: created.userName || created.user?.name || localStorage.getItem('username')
+            };
+            this.localMessage.reactions = this.localMessage.reactions || [];
+            this.localMessage.reactions.push(newReaction);
           }
           this.$emit('add-comment');
           this.gatherReactions();
@@ -194,28 +214,36 @@
       },
       gatherReactions() {
         // Build grouped reactions: { emoji, count, users: [names], reactedByMe }
-        if (this.localMessage.comments && Array.isArray(this.localMessage.comments)) {
+        const rawReactions = (this.localMessage.reactions && Array.isArray(this.localMessage.reactions))
+          ? this.localMessage.reactions
+          : (this.localMessage.comments && Array.isArray(this.localMessage.comments) ? this.localMessage.comments : []);
+
+        if (rawReactions.length) {
           const groups = {};
-          this.localMessage.comments.forEach(comment => {
-            const emoji = comment.content || comment.emoji || '';
+          rawReactions.forEach(r => {
+            const emoji = r.emoji || r.content || '';
             if (!emoji) return;
-            const uid = comment.sender && comment.sender.userId ? String(comment.sender.userId).replace(/^u_/, '') : '';
-            const name = comment.sender && comment.sender.name ? comment.sender.name : (comment.userName || 'Unknown');
+            const uid = r.userId ? String(r.userId).replace(/^u_/, '') : (r.sender && r.sender.userId ? String(r.sender.userId).replace(/^u_/, '') : '');
+            const name = r.userName || (r.sender && r.sender.name) || 'Unknown';
             if (!groups[emoji]) groups[emoji] = { emoji, count: 0, users: [], reactedByMe: false };
             groups[emoji].count += 1;
-            groups[emoji].users.push({ userId: uid, name, commentId: comment.commentId || comment.id || null });
+            groups[emoji].users.push({ userId: uid, name, id: r.reactionId || r.commentId || r.id || null });
             if (String(uid) === String(this.userId)) groups[emoji].reactedByMe = true;
           });
           this.reactions = Object.keys(groups).map(k => groups[k]);
-          // overall flag whether user has any reaction on this message
-          this.hasCommented = this.localMessage.comments.some((comment) => {
-            const sid = comment && comment.sender && comment.sender.userId ? String(comment.sender.userId).replace(/^u_/, '') : '';
+          this.hasCommented = rawReactions.some(r => {
+            const sid = r.userId ? String(r.userId).replace(/^u_/, '') : (r.sender && r.sender.userId ? String(r.sender.userId).replace(/^u_/, '') : '');
             return sid === String(this.userId);
           });
         } else {
           this.reactions = [];
           this.hasCommented = false;
         }
+      },
+      reactionTitle(group) {
+        if (!group || !group.users || !group.users.length) return 'No reactors yet';
+        const names = group.users.map(u => u && (u.name || u.userId || 'Unknown')).filter(Boolean);
+        return names.join(', ');
       },
       async uncomment() {
         try {
@@ -229,9 +257,16 @@
 
             // remove locally so UI updates immediately
             this.localMessage.comments = this.localMessage.comments.filter(c => (c.commentId || c.id) !== (comment.commentId || comment.id));
-            this.$emit('remove-comment');
-            this.gatherReactions();
           }
+          // also clean reactions cache to keep authors list in sync
+          if (this.localMessage.reactions && Array.isArray(this.localMessage.reactions)) {
+            this.localMessage.reactions = this.localMessage.reactions.filter(r => {
+              const uid = r.userId ? String(r.userId).replace(/^u_/, '') : '';
+              return uid !== String(this.userId);
+            });
+          }
+          this.$emit('remove-comment');
+          this.gatherReactions();
         } catch (error) {
           console.error("Error removing comment:", error);
         }
