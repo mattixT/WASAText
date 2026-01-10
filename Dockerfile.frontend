@@ -1,5 +1,5 @@
 # Use latest Node LTS to build
-FROM node:lts as builder
+FROM node:lts AS builder
 # Copy Vue.js code
 WORKDIR /src/
 COPY ./webui ./webui
