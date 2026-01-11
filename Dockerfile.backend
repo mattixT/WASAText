@@ -12,10 +12,5 @@ EXPOSE 3000
 # Copy the executable from the "builder" image
 WORKDIR /app/
 COPY --from=builder /app/webapi ./
-
-# Ensure a writable database path exists and set default DB location
-RUN mkdir -p /data
-ENV CFG_DB_FILENAME=/data/whatsapp.db
-
 # Set the default program to our Go backend
 CMD ["/app/webapi"]
