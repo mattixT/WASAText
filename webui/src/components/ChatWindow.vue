@@ -15,7 +15,7 @@ export default {
 	computed: {
 		headerName() {
 			// prefer explicit conversation name
-			const conv = this.localConversation || this.conversation || {};
+			const conv = this.conversation || this.localConversation || {};
 			if (conv.name && conv.name.trim() !== '' && conv.name !== 'Conversation') return conv.name;
 			// if it's a direct chat, try to find the other participant from messages
 			const userId = String(localStorage.getItem('userId'));
@@ -33,10 +33,31 @@ export default {
 			return conv.title || conv.name || 'Conversation';
 		},
 		headerPhotoSrc() {
-			const conv = this.localConversation || this.conversation || {};
+			const conv = this.conversation || this.localConversation || {};
 			if (this.headerPhotoBroken || conv._photoBroken) return null;
 			if (conv.photo) return `data:image/png;base64,${conv.photo}`;
 			if (conv.photoUrl) return this.makeFullUrl(conv.photoUrl);
+			if (this.directOther && this.directOther.photoUrl) return this.directOther.photoUrl;
+			return null;
+		},
+		// Quick access to the other participant for direct chats (used for photo fallback)
+		directOther() {
+			const conv = this.conversation || this.localConversation || {};
+			if (conv.kind !== 'direct' && conv.type !== 'direct') return null;
+			// try to infer from the latest messages a participant different from me
+			const me = String(localStorage.getItem('userId') || '').replace(/^u_/, '');
+			if (Array.isArray(this.messages)) {
+				for (let i = this.messages.length - 1; i >= 0; i--) {
+					const m = this.messages[i];
+					const sid = m.sender && m.sender.userId ? String(m.sender.userId).replace(/^u_/, '') : (m.senderId ? String(m.senderId).replace(/^u_/, '') : null);
+					if (sid && sid !== me) {
+						return {
+							name: (m.sender && (m.sender.name || m.senderName)) || m.senderName || 'Unknown',
+							photoUrl: m.sender && m.sender.photo ? `data:image/png;base64,${m.sender.photo}` : (m.sender && m.sender.photoUrl ? this.makeFullUrl(m.sender.photoUrl) : null),
+						};
+					}
+				}
+			}
 			return null;
 		}
 	},
@@ -242,13 +263,14 @@ export default {
 	},
 	watch: {
 		conversation: {
-		handler(newConversation) {
-			this.localConversation = { ...newConversation };
-			this.headerPhotoBroken = false;
-			this.getMessages('switch', true); // Fetch messages for the new conversation (silent emit)
-			this.startPolling();
-		},
-		immediate: true, // Run the handler immediately after mounting
+			handler(newConversation) {
+				this.localConversation = { ...newConversation };
+				this.headerPhotoBroken = false;
+				this.getMessages('switch', true); // Fetch messages for the new conversation (silent emit)
+				this.startPolling();
+			},
+			deep: true,
+			immediate: true, // Run the handler immediately after mounting
 		},
 	},
 	mounted() {
@@ -270,17 +292,19 @@ export default {
 	<div class="d-flex flex-column h-100">
 		<!-- Header -->
 		<div class="d-flex justify-content-between align-items-center p-3 border-bottom">
-			<div class="d-flex align-items-center gap-2">
+			<div class="d-flex align-items-center gap-3">
 				<img
 					v-if="headerPhotoSrc"
 					:src="headerPhotoSrc"
 					alt="Conversation photo"
 					class="rounded-circle"
-					style="width: 40px; height: 40px; object-fit: cover;"
+					style="width: 44px; height: 44px; object-fit: cover;"
 					@error.stop="onHeaderPhotoError"
 				/>
-				<i v-else class="bi bi-person-circle text-secondary" style="font-size: 32px;"></i>
-				<h5 class="mb-0">{{ headerName }}</h5>
+				<i v-else class="bi bi-person-circle text-secondary" style="font-size: 36px;"></i>
+				<div>
+					<h5 class="mb-0">{{ headerName }}</h5>
+				</div>
 			</div>
 
 			<!-- Group buttons -->

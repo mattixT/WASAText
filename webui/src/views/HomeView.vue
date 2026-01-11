@@ -69,6 +69,15 @@ export default {
         console.log("Getting conversations");
         const response = await getMyConversations(userId);
         this.conversations = response;
+
+        // Keep the selected conversation in sync with the latest server data so the header updates live
+        if (this.selectedConversation && Array.isArray(response)) {
+          const updated = response.find(c => c.conversationId === this.selectedConversation.conversationId);
+          if (updated) {
+            // merge to preserve any local-only fields while updating name/photo/title/etc.
+            this.selectedConversation = { ...this.selectedConversation, ...updated };
+          }
+        }
       } catch (error) {
         console.error("Error refreshing conversations:", error);
         this.errormsg = "Failed to load conversations.";
@@ -215,6 +224,9 @@ export default {
         this.username = newUsername;
         localStorage.setItem("username", newUsername);
         console.log(`Username updated successfully ${newUsername}`);
+
+        // Immediately refresh conversations so all visible names reflect the change
+        await this.refresh();
       } catch (error) {
         console.error("Error changing username:", error);
         alert(error.response.data);
@@ -264,6 +276,9 @@ export default {
           this.userPhoto = response.photoUrl || response.photo || '';
 
           console.log("Photo updated successfully!");
+
+          // Refresh conversations so avatars update everywhere (list, headers, etc.)
+          await this.refresh();
         }
       } catch (error) {
         console.error("Error uploading photo:", error);
@@ -342,7 +357,11 @@ export default {
     
       <!-- Chat Window -->
       <div class="col-md-8 col-lg-9 px-0" style="height: 100%;">
-        <ChatWindow v-if="selectedConversation" :conversation="selectedConversation" @message-sent="refresh"
+        <ChatWindow
+          v-if="selectedConversation"
+          :key="`${selectedConversation.conversationId}-${selectedConversation.name || ''}-${selectedConversation.photoUrl || ''}`"
+          :conversation="selectedConversation"
+          @message-sent="refresh"
           @leave-group="refreshAndDeselect" @add-member="handleAddMember"
           @message-forward="handleForwardMessage" @change-group-name="changeGroupName"
           @change-group-photo="refresh" @conversation-empty="handleConversationEmpty"
