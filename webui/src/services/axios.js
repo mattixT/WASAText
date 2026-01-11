@@ -157,7 +157,7 @@ export const getConversation = async (userId, conversationId, params = {}) => {
 			mediaUrl: m.mediaUrl || m.media_url || null,
 			photo: m.photo || null,
 			timestamp: m.sentAt || m.timestamp || null,
-			status: m.status || null,
+			status: m.status || 'sent',
 			sender: {
 				userId: m.senderId || null,
 				name: m.senderName || m.sender?.name || null,

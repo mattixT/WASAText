@@ -33,12 +33,13 @@
       </div>
 
       <!-- Message Status (Checkmarks) -->
-      <div class="d-flex align-items-center">
+      <div class="d-flex align-items-center message-meta">
         <small class="text-muted me-2">{{ formatTimestamp(localMessage.timestamp) }}</small>
-        <span v-if="isMine">
+        <span v-if="isMine" class="d-inline-flex align-items-center gap-1" :title="statusLabel">
           <i v-if="localMessage.status === 'read'" class="bi bi-check-all text-primary"></i>
-          <i v-else-if="localMessage.status === 'received'" class="bi bi-check"></i>
-          <i v-else class="bi bi-check"></i>
+          <i v-else-if="localMessage.status === 'delivered' || localMessage.status === 'received'" class="bi bi-check-all text-muted"></i>
+          <i v-else class="bi bi-check text-muted"></i>
+          <small class="text-muted status-label">{{ statusLabel }}</small>
         </span>
       </div>
 
@@ -138,6 +139,12 @@
           : null;
         const me = this.userId ? String(this.userId).replace(/^u_/, '') : null;
         return !!senderId && !!me && senderId === me;
+      },
+      statusLabel() {
+        const status = (this.localMessage && this.localMessage.status) ? String(this.localMessage.status).toLowerCase() : '';
+        if (status === 'read') return 'Read';
+        if (status === 'delivered') return 'Delivered';
+        return 'Sent';
       }
     },
     methods: {
