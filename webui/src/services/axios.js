@@ -5,16 +5,17 @@ const instance = axios.create({
 	timeout: 1000 * 5
 });
 
-// Helper to convert backend-relative paths (starting with '/') into absolute URLs using the axios baseURL.
+// Convert backend-relative paths to absolute URLs based on axios baseURL.
+// Handles:
+// - Absolute URLs and data URIs (returned as-is)
+// - Paths starting with '/' (prepend baseURL)
+// - Bare relative paths like "media/abc.png" (normalize to '/media/abc.png' then prepend baseURL)
 export const makeFullUrl = (p) => {
-	if (!p) return p;
-	if (typeof p !== 'string') return p;
+	if (!p || typeof p !== 'string') return p;
 	if (p.startsWith('http') || p.startsWith('data:')) return p;
-	if (p.startsWith('/')) {
-		const base = (instance && instance.defaults && instance.defaults.baseURL) ? String(instance.defaults.baseURL).replace(/\/$/, '') : '';
-		return `${base}${p}`;
-	}
-	return p;
+	const base = (instance && instance.defaults && instance.defaults.baseURL) ? String(instance.defaults.baseURL).replace(/\/$/, '') : '';
+	const normalized = p.startsWith('/') ? p : `/${p}`;
+	return `${base}${normalized}`;
 };
 
 // Helper to set the Authorization header with the user identifier
