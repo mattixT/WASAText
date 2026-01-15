@@ -1,4 +1,3 @@
-
 <template>
     <div
       class="modal fade"
@@ -34,11 +33,13 @@
                     </div>
                     <span>{{ user.name }}</span>
                     <span v-if="user.userId === userId" class="badge">YOU</span>
+                    <span v-if="isMember(user)" class="badge bg-secondary ms-2">MEMBER</span>
                   </div>
                   <input
                     type="checkbox"
                     :value="user.userId"
-                    :checked="isSelected(user)"
+                    :checked="isSelected(user) || isMember(user)"
+                    :disabled="isMember(user)"
                     @click.stop="toggleUserSelection(user)"
                   />
                 </div>
@@ -72,11 +73,18 @@
         searchResults: [],
         userId: null,
         query: '',
+        groupMemberIds: new Set(),
       };
     },
     methods: {
       makeFullUrl,
-      open(conversationId) {
+      // Helper method updated for Array
+      isMember(user) {
+        const id = user.userId || user.id || user.UserId || '';
+        const norm = String(id).replace(/^u_/, '');
+        return this.groupMemberIds.has(norm);
+      },
+      async open(conversationId) {
         this.conversationId = conversationId;
         const modal = new bootstrap.Modal(this.$refs.modal);
         modal.show();
@@ -84,8 +92,13 @@
   
         const userId = localStorage.getItem("userId");
         this.userId = userId;
-        // initialize with a safe short query so the API returns results
-        this.query = 'a';
+
+        // Load members first, then search. 
+        // We decouple them so search doesn't fail if group fetch fails.
+        await this.loadGroupMembers();
+
+        // initialize with empty to trigger vowel heuristic in search()
+        this.query = '';
         this.search();
       },
       close() {
@@ -96,30 +109,54 @@
       reset() {
         this.selectedUsers = [];
         this.searchResults = [];
+        this.groupMemberIds = new Set();
+      },
+      async loadGroupMembers() {
+        try {
+          const group = await getGroup(this.userId, this.conversationId);
+          const normId = (id) => String(id || '').replace(/^u_/, '');
+          
+          if (group && Array.isArray(group.members)) {
+             group.members.forEach(m => {
+               const mid = m.id || m.userId || null;
+               if (mid) this.groupMemberIds.add(normId(mid));
+             });
+          }
+        } catch (error) {
+           console.error("Warning: could not load group members to filter list", error);
+           // Continue without filtering members (better than showing nothing)
+        }
       },
       async search() {
         try {
           const q = (this.query || '').trim();
-          if (!q || q.length === 0) {
-            this.searchResults = [];
-            return;
-          }
-          const allUsers = await searchUsers(this.userId, q);
-          const group = await getGroup(this.userId, this.conversationId);
+          let allUsers = [];
 
-          // Build a set of member userIds (normalize fields)
-          const memberIds = new Set();
-          if (group && Array.isArray(group.members)) {
-            group.members.forEach(m => {
-              const mid = m.id || m.userId || m.UserId || (m.name ? ('u_' + m.name) : null);
-              if (mid) memberIds.add(String(mid));
-            });
+          if (!q || q === '*') {
+            // Cannot use wildcard on backend allowed chars.
+            // Heuristic: search for vowels to populate the list with "many" users
+            const vowels = ['a', 'e', 'i', 'o', 'u'];
+            const promises = vowels.map(v => searchUsers(this.userId, v));
+            const results = await Promise.all(promises);
+            allUsers = results.flat();
+          } else {
+             allUsers = await searchUsers(this.userId, q);
           }
 
-          // Filter users to exclude those already in the group (compare userId)
-          this.searchResults = allUsers.filter(user => {
-            const uid = String(user.userId || user.id || user.UserId || '');
-            return !memberIds.has(uid) && uid !== String(this.userId);
+          // Helper to normalize IDs
+          const normId = (id) => String(id || '').replace(/^u_/, '');
+          const myId = normId(this.userId);
+
+          // Deduplicate allUsers just in case
+          const uniqueUsersMap = new Map();
+          // Use normalized ID as key for deduplication
+          allUsers.forEach(u => uniqueUsersMap.set(normId(u.userId), u));
+          
+          // Use the pre-fetched groupMemberIds to filter
+          this.searchResults = Array.from(uniqueUsersMap.values()).filter(user => {
+            const uid = normId(user.userId || user.id || user.UserId || '');
+            // Exclude self AND existing members
+            return uid !== myId && !this.groupMemberIds.has(uid);
           });
         } catch (error) {
           console.error("Error searching users:", error);
@@ -131,6 +168,9 @@
         );
       },
       toggleUserSelection(user) {
+        if (this.isMember(user)) {
+             return; // Cannot toggle existing members
+        }
         if (user.userId === this.userId) {
           alert("You cannot add yourself. You are already in the group.");
           return;
@@ -167,4 +207,4 @@
     border-radius: 50%;
   }
 </style>
-  
+

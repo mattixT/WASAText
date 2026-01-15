@@ -15,17 +15,17 @@
         </div>
         <div class="modal-body">
           <div class="text-muted mb-2">
-            Your conversations:
+            Your conversations: <!-- list of conversations to forward to -->
           </div>
           <div class="list-group" style="max-height: 270px;">
             <li
               v-for="conversation in conversations"
               :key="conversation.conversationId"
               class="list-group-item mb-2 rounded"
-              :class="{'list-group-item-active': selectedConversation && selectedConversation.conversationId === conversation.conversationId}"
+              :class="{'list-group-item-active': selectedConversation && selectedConversation.conversationId === conversation.conversationId}" 
               @click="selectConversation(conversation)"
               style="cursor: pointer;"
-            >
+            > <!-- selected conversation highlight -->
               <div class="d-flex align-items-center">
                 <img
                   v-if="(conversation.photoUrl && !conversation._photoBroken) || conversation.photo"
@@ -41,7 +41,7 @@
             </li>
           </div>
           <hr>
-          <div class="text-muted mb-2">
+          <div class="text-muted mb-2"> <!-- is possible to forward to a user not in conversations -->
             Or select another user to start a new conversation:
           </div>
           <input
@@ -148,19 +148,19 @@ export default {
       try {
         const userId = localStorage.getItem("userId");
         const response = await getMyConversations(userId);
-        // Escludi la conversazione di origine: inoltrare a se stessa non ha senso
+        // do not considera the origin conversation in the list
         this.conversations = (response || []).filter(c => c.conversationId !== this.conversationId);
       } catch (error) {
-        console.error("Errore nel recuperare le conversazioni", error);
+        console.error("Error fetching conversations", error);
       }
     },
     async fetchAvailableUsers(userId, query) {
       try {
-        if (!query || query.trim().length === 0) {
+        if (!query || query.trim().length === 0) { // avoid fetching on empty query
           this.availableUsers = [];
           return;
         }
-        const allUsers = await searchUsers(userId, query.trim());
+        const allUsers = await searchUsers(userId, query.trim()); // API call to search users
         const loggedInUserName = localStorage.getItem("username");
         const userInConversations = this.conversations.map(c => c.name);
         const originPeerName = (this.originConversation && (this.originConversation.kind === 'direct' || this.originConversation.type === 'direct'))
@@ -170,10 +170,10 @@ export default {
           const alreadyInConversations = userInConversations.includes(user.name);
           const isSelf = user.name === loggedInUserName;
           const isOriginDirectPeer = (originPeerName && user.name === originPeerName) || (this.originPeerId && user.userId === this.originPeerId);
-          return !alreadyInConversations && !isSelf && !isOriginDirectPeer;
+          return !alreadyInConversations && !isSelf && !isOriginDirectPeer; // return users not already in conversations, not self, and not the origin direct peer
         });
       } catch (error) {
-        console.error("Errore nel recuperare gli utenti", error);
+        console.error("Error fetching users", error);
       }
     },
     onUserSearchInput() {
@@ -184,9 +184,8 @@ export default {
       const userId = localStorage.getItem("userId");
       await this.fetchAvailableUsers(userId, this.searchQuery);
     },
-
-    async resolveOriginPeer() {
-      // Only relevant for direct conversations
+    async resolveOriginPeer() { // useful to fetch available users excluding the origin peer
+      // only relevant for direct conversations, to avoid forwarding to self
       if (!this.originConversation || !this.conversationId) return;
       const isDirect = this.originConversation.kind === 'direct' || this.originConversation.type === 'direct';
       if (!isDirect) return;
@@ -206,7 +205,6 @@ export default {
             return;
           }
         }
-        // Fallback to conversation name if no other sender found
         this.originPeerName = this.originConversation.name;
       } catch (err) {
         console.warn('Could not resolve origin peer', err);
@@ -223,18 +221,18 @@ export default {
     },
     async forwardMessage() {
       try {
-        const userId = localStorage.getItem("userId"); // Get the userId
-        // API call forward message
+        const userId = localStorage.getItem("userId");
+        // Forward to existing conversation
         if (this.selectedConversation) {
           await forwardMessage(userId, this.conversationId, this.message.id, this.selectedConversation.conversationId);
         } else if (this.selectedUser) {
-          // Prevent forwarding to the same user of the origin conversation (direct)
+          // prevent forwarding to the same user of the origin conversation 
           const originPeerName = (this.originConversation && (this.originConversation.kind === 'direct' || this.originConversation.type === 'direct'))
             ? this.originConversation.name
             : null;
           const resp = await addConversation(userId, this.selectedUser.userId, "direct");
           const convId = resp?.conversationId || resp?.id || (resp?.conversations && resp.conversations[0]?.id) || null;
-          // If backend returns existing conversation and it's the origin, block
+          // if backend returns existing conversation and it's the origin, block
           if (convId && String(convId) === String(this.conversationId)) {
             alert('Forwarding to the same conversation is not allowed.');
             return;
@@ -245,7 +243,7 @@ export default {
         this.$emit("forward-sent");
         this.close();
       } catch (error) {
-        console.error("Errore nell'inoltrare il messaggio", error);
+        console.error("Error forwarding message:", error);
       }
     },
   },

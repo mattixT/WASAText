@@ -1,4 +1,5 @@
 <template>
+  <!-- Modal dialog for changing username -->
     <div v-if="isOpen" class="modal fade show d-block" tabindex="-1" role="dialog" aria-labelledby="changeUsernameLabel" aria-hidden="true">
       <div class="modal-dialog" role="document">
         <div class="modal-content">
@@ -33,6 +34,7 @@
   
   <script>
   export default {
+    // notify parent component when the user confirms the change
     emits: ["username-changed"],
     data() {
       return {
@@ -41,6 +43,7 @@
       };
     },
     methods: {
+      // opens the modal and pre-fills current username from storage
       open() {
         this.newUsername = localStorage.getItem("username") || "";
         this.isOpen = true;
@@ -49,6 +52,7 @@
         this.isOpen = false;
         this.newUsername = "";
       },
+      // validates input and emits the change event
       submitUsernameChange() {
         if (this.newUsername.trim() === "") {
           alert("Username cannot be empty.");

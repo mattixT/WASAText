@@ -55,20 +55,15 @@
 			const lastMessage = conversation.lastMessage;
 			const isGroup = conversation.kind === 'group' || conversation.type === 'group';
 			const senderPrefix = isGroup && lastMessage.senderName ? `${lastMessage.senderName}: ` : '';
-			// If there's no textual preview, decide what to show
 			if (!lastMessage.preview) {
-				// For groups with no messages, prefer a neutral placeholder
+				// for groups with no messages, basic placeholder
 				if (isGroup) {
 					return `${senderPrefix}No message yet`.trim();
 				}
-				// If we have a timestamp, assume it's a media (photo) message and show the photo placeholder.
-				if (lastMessage.timestamp) {
-					return `${senderPrefix}📸 Photo message`;
-				}
-				// Otherwise it's an empty/fresh conversation with no messages yet.
+				// otherwise it's an empty conversation with no messages yet.
 				return `${senderPrefix}No message yet`.trim();
 			}
-			// Truncate the preview if it's longer than 28 characters
+			// truncate the preview if it's too long
 			let text = lastMessage.preview;
 			if (text.length > 28) {
 				text = text.substring(0, 28) + '...';
@@ -80,7 +75,7 @@
 	  formatTimestamp(timestamp) {
 		if (timestamp) {
 			const date = new Date(timestamp);
-			return date.toLocaleString(); // Format timestamp into a readable date
+			return date.toLocaleString(); // readable date and time
 		}
 		return 'No timestamp';
 	  },

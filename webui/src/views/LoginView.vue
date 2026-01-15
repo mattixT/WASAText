@@ -5,7 +5,7 @@ export default {
   data() {
     return {
       form: {
-        username: "",
+        username: "", // username field
       },
     };
   },
@@ -13,23 +13,18 @@ export default {
     async handleSubmit() {
       try {
         console.log("Login submitted:", this.form);
-
-        // Make the API call
+        // call the API to perform login
         const response = await doLogin(this.form.username);
         const userId = response;
-
-        // Save the userId, username e userPhoto
+        // save the userId, username and userPhoto
         localStorage.setItem("userId", userId);
         console.log("Login successful, User ID:", userId);
         localStorage.setItem("username", this.form.username);
         localStorage.setItem("userPhoto", "");
-
-
-        // Redirect to the Home page
+        // go to homepage
         this.$router.push("/home");
       } catch (error) {
         console.error("Login failed:", error);
-        // Show a more informative message when possible
         const errMsg = (error && error.response && error.response.data) ? JSON.stringify(error.response.data) : (error && error.message) ? error.message : 'Login failed. Please try again.';
         alert(`Login failed: ${errMsg}`);
       }
@@ -45,13 +40,10 @@ export default {
       <div class="d-flex justify-content-center mb-3">
         <img src="@/assets/logo.png" alt="WasaText Logo" class="logo-img" />
       </div>
-
       <!-- App Title -->
       <h2 class="text-center mb-2">WasaText</h2>
-
       <!-- App Description -->
       <p class="text-center text-muted mb-4">Your instant messaging app for quick communication</p>
-
       <!-- Login Form -->
       <form @submit.prevent="handleSubmit">
         <div class="mb-3">

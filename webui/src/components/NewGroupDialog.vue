@@ -79,6 +79,7 @@
         selectedUsers: [],
         searchResults: [],
         query: '',
+        userId: null,
       };
     },
     methods: {
@@ -91,7 +92,7 @@
         // Get userId from localStorage
         const userId = localStorage.getItem("userId");
         this.userId = userId;
-        // populate initial list with a safe short query to satisfy backend validation
+        // populate initial list with empty query to trigger vowel heuristic
         this.query = '';
         this.search();
       },
@@ -117,13 +118,38 @@
       async search() {
         try {
           const q = (this.query || '').trim();
-          if (!q || q.length === 0) {
-            this.searchResults = [];
-            return;
+          let rawUsers = [];
+
+          if (!q || q === '*') {
+            // Cannot use wildcard on backend allowed chars.
+            // Heuristic: search for vowels to populate the list with "many" users
+            const vowels = ['a', 'e', 'i', 'o', 'u'];
+            const promises = vowels.map(v => searchUsers(this.userId, v));
+            const results = await Promise.all(promises);
+            rawUsers = results.flat();
+          } else {
+             console.log("Searching users for:", q);
+             rawUsers = await searchUsers(this.userId, q);
           }
-          console.log("Searching users for:", q);
-          const results = await searchUsers(this.userId, q);
-          this.searchResults = results;
+          
+          // Helper to normalize IDs (strip 'u_' prefix if present)
+          const normId = (id) => String(id || '').replace(/^u_/, '');
+          const myId = normId(this.userId);
+
+          // Deduplicate based on userId and filter out self
+          const uniqueMap = new Map();
+          rawUsers.forEach(u => {
+             const rawId = String(u.userId);
+             const uid = normId(rawId);
+             
+             if (uid !== myId) {
+                if (!uniqueMap.has(uid)) {
+                   uniqueMap.set(uid, u);
+                }
+             }
+          });
+          
+          this.searchResults = Array.from(uniqueMap.values());
         } catch (error) {
           console.error("Error searching users:", error);
         }
@@ -179,4 +205,3 @@
     margin-left: 10px;
   }
 </style>
-  

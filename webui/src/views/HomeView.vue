@@ -1,5 +1,4 @@
-// ChatView.vue
-<script>
+<script> // import components and services
 import { getMyConversations, addConversation, addToGroup, setMyUserName, setGroupName, setMyPhoto, searchUsers, makeFullUrl  } from "@/services/axios";
 import ConversationList from "@/components/ConversationList.vue";
 import ChatWindow from "@/components/ChatWindow.vue";
@@ -31,16 +30,16 @@ export default {
       return this.userPhoto ? makeFullUrl(this.userPhoto) : null;
     }
   },
-  mounted() {
+  mounted() { // download user photo on mount
     this.setUserPhoto(this.username);
     this.refresh();
-    this.startConversationsPolling();
+    this.startConversationsPolling(); // start polling when mounted
     document.addEventListener('visibilitychange', this.handleVisibilityChange);
   },
   methods: {
     startConversationsPolling() {
       this.stopConversationsPolling();
-      this.conversationsPoller = setInterval(() => this.refresh(), 8000);
+      this.conversationsPoller = setInterval(() => this.refresh(), 8000); // every 8 seconds polling
     },
     stopConversationsPolling() {
       if (this.conversationsPoller) {
@@ -48,7 +47,7 @@ export default {
         this.conversationsPoller = null;
       }
     },
-    handleVisibilityChange() {
+    handleVisibilityChange() { // pause polling when tab is not visible
       if (document.hidden) {
         this.stopConversationsPolling();
       } else {
@@ -58,19 +57,16 @@ export default {
     async refresh() {
 		  this.loading = true;
       this.errormsg = null;
-
       try {
-        const userId = localStorage.getItem("userId"); // Get the userId
+        const userId = localStorage.getItem("userId"); 
         if (!userId) {
           throw new Error("User ID not found. Please log in again.");
         }
-
-        // Make the API call
+        // API call to get conversations
         console.log("Getting conversations");
         const response = await getMyConversations(userId);
         this.conversations = response;
-
-        // Keep the selected conversation in sync with the latest server data so the header updates live
+        // keep the selected conversation in sync with the latest server data to update live
         if (this.selectedConversation && Array.isArray(response)) {
           const updated = response.find(c => c.conversationId === this.selectedConversation.conversationId);
           if (updated) {
@@ -89,26 +85,21 @@ export default {
       this.selectedConversation = conversation;
     },
     searchUser() {
-      // Open the search dialog
+      // open the search dialog
       this.$refs.searchDialog.open();
     },
     async selectUserFromSearch(user) {
       console.log("User selected from search:", user);
       try {
-        // Call the API to create the conversation
         const userId = localStorage.getItem("userId");
         if (!userId) {
           throw new Error("User ID not found. Please log in again.");
         }
-
-        // Create the new conversation using the target user's id
+        // create the conversation via API
         const resp = await addConversation(userId, user.userId, "direct");
-
-        // The API returns { conversations: [ ...summary ] } on create — pick the first
         const created = resp?.conversations?.[0] || resp?.conversations?.[0];
         const convId = created?.id || created?.conversationId || null;
-
-        // Map server conversation summary to frontend shape
+        // mapping server conversation summary to frontend shape
         const mapped = {
           conversationId: convId,
           kind: created?.kind || created?.type || 'direct',
@@ -117,17 +108,13 @@ export default {
           lastMessage: { preview: created?.lastSnippet || '', timestamp: created?.lastMessageAt || null },
           unreadCount: created?.unreadCount || 0,
         };
-
-        // Insert into local conversations list if not present
+        // insert into conversations if not already present
         if (convId) {
           const exists = this.conversations.find(c => c.conversationId === convId);
           if (!exists) this.conversations.unshift(mapped);
-
-          // Select the newly created conversation so the user can type the first message
+          // select the newly created conversation so the user can type the first message
           this.selectedConversation = mapped;
         }
-
-        // Optionally refresh in background to sync server state
         this.refresh();
       } catch (error) {
         console.error("Error starting conversation:", error);
@@ -144,23 +131,17 @@ export default {
         if (!userId) {
           throw new Error("User ID not found. Please log in again.");
         }
-
-        // Add the first user to the group
+        // add the first user to the group
         const groupMember = groupData.users[0];
-        // build payload for group creation: member user ids array (strings like 'u_123')
         const memberIds = groupData.users.map(u => u.userId);
         const payload = { groupName: groupData.name, memberUserIds: memberIds };
         const groupResponse = await addConversation(userId, payload, 'group');
-
-        // The API returns the created conversation summary under conversations[0]
+        // the API returns the created conversation summary
         const created = groupResponse?.conversations?.[0] || null;
         const groupId = created?.id || created?.conversationId || null;
-
-        // Ensure name is set on the server (defensive): API already accepts groupName but keep flow
         if (groupId) {
           await setGroupName(userId, groupId, groupData.name);
-
-          // Map to frontend shape and select the new group conversation
+          // mapping to frontend shape and selecting the new group conversation
           const mapped = {
             conversationId: groupId,
             kind: created?.kind || 'group',
@@ -172,8 +153,7 @@ export default {
           this.conversations.unshift(mapped);
           this.selectedConversation = mapped;
         }
-
-        // Refresh in background to synchronize any extra data
+        // refresh in background to synchronize any extra data
         this.refresh();
       } catch (error) {
         console.error("Error creating group:", error);
@@ -193,16 +173,14 @@ export default {
       this.$refs.forwardModal.open();
     },
     handleConversationEmpty(conversationId) {
-      // Keep empty groups visible; remove empty directs only
+      // keep empty groups visible; remove empty directs only
       const conv = this.conversations.find(c => c.conversationId === conversationId);
       if (conv && (conv.kind === 'group' || conv.type === 'group')) {
         return;
       }
-
       this.conversations = this.conversations.filter(
         (c) => c.conversationId !== conversationId
       );
-
       if (this.selectedConversation && this.selectedConversation.conversationId === conversationId) {
         this.selectedConversation = null;
       }
@@ -212,20 +190,17 @@ export default {
     },
     async handleUsernameChange(newUsername) {
       try {
-        // Retrieve the user ID from localStorage
+        // retrieve the user ID from localStorage
         const userId = localStorage.getItem("userId");
         if (!userId) {
           throw new Error("User ID not found. Please log in again.");
         }
-        // Call the API to update the username
+        // call the API to update the username
         await setMyUserName(userId, newUsername);
-
-        // Update the username
         this.username = newUsername;
         localStorage.setItem("username", newUsername);
         console.log(`Username updated successfully ${newUsername}`);
-
-        // Immediately refresh conversations so all visible names reflect the change
+        // immediately refresh conversations so all visible names reflect the change
         await this.refresh();
       } catch (error) {
         console.error("Error changing username:", error);
@@ -243,11 +218,8 @@ export default {
         if (!userId || !groupId) {
           throw new Error("User ID or Group ID not found.");
         }
-
-        // Call the API to set the new group name
+        // call the API to set the new group name
         await setGroupName(userId, groupId, newGroupName);
-
-        // Update the group's name in the local state or refetch the conversation
         console.log(`Group name updated to: ${newGroupName}`);
         this.selectedConversation.name = newGroupName;
         await this.refresh();
@@ -268,20 +240,21 @@ export default {
             console.error("User ID not found. Please log in again.");
             return;
           }
-
-          // Send the photo file to the server
+          // send the photo file to the server
           const response = await setMyPhoto(userId, file);
           // server returns photoUrl in response
           localStorage.setItem('userPhoto', response.photoUrl || response.photo || '');
           this.userPhoto = response.photoUrl || response.photo || '';
-
           console.log("Photo updated successfully!");
-
-          // Refresh conversations so avatars update everywhere (list, headers, etc.)
+          // refresh conversations so avatars update everywhere
           await this.refresh();
         }
       } catch (error) {
         console.error("Error uploading photo:", error);
+      } finally {
+        if (event && event.target) {
+          event.target.value = '';
+        }
       }
     },
     async setUserPhoto(username) {
@@ -290,7 +263,6 @@ export default {
         if (!userId) {
           throw new Error("User ID not found. Please log in again.");
         }
-
         const userDetails = await searchUsers(userId, username);
         if (Array.isArray(userDetails) && userDetails.length > 0) {
           const u = userDetails[0];
@@ -307,13 +279,10 @@ export default {
     },
     logout() {
       const username = localStorage.getItem("username");
-
       localStorage.removeItem("userId");
       localStorage.removeItem("username");
       localStorage.removeItem("userPhoto");
-
       console.log(`${username} logged out successfully.`);
-
       this.$router.push("/login");
     },
   },
@@ -389,7 +358,7 @@ export default {
       ref="addMemberDialog"
     />
 
-    <!-- Froward Modal -->
+    <!-- Forward Modal -->
     <ForwardModal
       ref="forwardModal"
       :conversationId="conversationIdToForward"

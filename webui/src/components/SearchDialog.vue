@@ -128,7 +128,11 @@
         try {
           console.log("Searching users");
           const results = await searchUsers(this.userId, this.searchQuery);
-          this.searchResults = results;
+          // Filter out self
+          const normId = (id) => String(id || '').replace(/^u_/, '');
+          const myId = normId(this.userId);
+          
+          this.searchResults = results.filter(u => normId(u.userId) !== myId);
         } catch (error) {
           console.error("Error searching users:", error);
         }

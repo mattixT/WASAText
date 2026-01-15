@@ -1,4 +1,5 @@
 <template>
+  <!-- Modal dialog for changing group name -->
   <div v-if="isOpen" class="modal fade show d-block" tabindex="-1" role="dialog" aria-labelledby="changeGroupNameLabel" aria-hidden="true">
     <div class="modal-dialog" role="document">
       <div class="modal-content">
@@ -33,9 +34,11 @@
 
 <script>
 export default {
+  // current group name to pre-fill the input
   props: {
     conversation: Object,
   },
+  // notifies the parent to handle the API call for renaming
   emits: ['group-name-changed'],
   data() {
     return {
@@ -44,6 +47,7 @@ export default {
     };
   },
   methods: {
+    // opens modal and initializes input with current conversation name
     open() {
       this.newGroupName = this.conversation?.name || '';
       this.isOpen = true;
@@ -52,6 +56,7 @@ export default {
       this.isOpen = false;
       this.newGroupName = '';
     },
+    // validates and emits the new name
     submitGroupNameChange() {
       if (this.newGroupName.trim() === "") {
         alert("Group name cannot be empty.");
